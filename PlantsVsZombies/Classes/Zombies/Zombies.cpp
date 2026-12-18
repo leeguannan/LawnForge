@@ -210,6 +210,30 @@ string Zombies::getZombieAniamtionName(ZombiesType zombiestype)
 	return name;
 }
 
+bool Zombies::isValidZombiesType(ZombiesType zombiestype)
+{
+	switch (zombiestype)
+	{
+	case ZombiesType::CommonZombies:
+	case ZombiesType::ConeZombies:
+	case ZombiesType::BucketZombies:
+	case ZombiesType::CommonDoorZombies:
+	case ZombiesType::ConeDoorZombies:
+	case ZombiesType::BucketDoorZombies:
+	case ZombiesType::LmpZombies:
+	case ZombiesType::CommonFlagZombies:
+	case ZombiesType::ConeFlagZombies:
+	case ZombiesType::BucketFlagZombies:
+	case ZombiesType::CommonDoorFlagZombies:
+	case ZombiesType::ConeDoorFlagZombies:
+	case ZombiesType::BucketDoorFlagZombies:
+	case ZombiesType::SnowZombies:
+		return true;
+	default:
+		return false;
+	}
+}
+
 void Zombies::zombiesDeleteUpdate(list<Zombies*>::iterator& zombie)
 {
 	/* 删除死亡僵尸 */

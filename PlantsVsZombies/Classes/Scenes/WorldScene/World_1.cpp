@@ -575,7 +575,7 @@ void World_1::playProhibitMusic(Button* button)
 				PlayMusic::playMusic("tap");
 				break;
 			case ui::Widget::TouchEventType::ENDED:
-				_global->prohibitId = AudioEngine::play2d("resources/Music/prohibit.ogg");
+				_global->prohibitId = PlayMusic::playMusic("prohibit", 1);
 				button->setEnabled(false);
 				break;
 			}

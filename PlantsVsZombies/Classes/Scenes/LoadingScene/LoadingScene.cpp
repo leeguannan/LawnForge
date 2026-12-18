@@ -227,9 +227,15 @@ void LoadingScene::showLoadingBackGround()
 
 	/* 创建精灵 */
 	SpriteFrameCache::getInstance()->addSpriteFramesWithFile("resources/images/LoadingScene/LoadingScene.plist");
-	_sprite[0] = Sprite::createWithSpriteFrameName("cocos2dx_Logo.png");
+	_sprite[0] = Sprite::createWithSpriteFrameName("Cocos2dx_Logo.png");
 	_sprite[1] = Sprite::createWithSpriteFrameName("PopCap_Logo.png");
 	_sprite[7] = Sprite::create("resources/text/txt/About.txt");
+	if (_sprite[7] == nullptr)
+	{
+		/* About 图片可能不存在（如精简资源包），回退为空精灵，避免后续解引用崩溃 */
+		CCLOG("LoadingScene: resources/text/txt/About.txt not found, using empty sprite");
+		_sprite[7] = Sprite::create();
+	}
 	_sprite[2] = Sprite::createWithSpriteFrameName("titlescreen.png");
 
 	/* 为精灵设置名字 */
@@ -618,17 +624,143 @@ void LoadingScene::changeFiles()
 
 void LoadingScene::loadingText()
 {
+	/*
+	 * 文本来源（按优先级，map::insert 不覆盖已有键）：
+	 *   1. 随包的两份 plist 文案表 GameText.xml / PlantsText.xml（覆盖全部界面与植物文案键）；
+	 *   2. TextPath 中的 language.json 语言表（取 [id, info] 两列）；
+	 *   3. TextPath 中其余 .xml / .plist 文本表。
+	 * GameData*.reanim.compiled 是关卡数据 JSON（含 GAMEWORLD 数据），不属于 UI 文案，跳过。
+	 */
+	loadTextPlist("resources/Text/GameText.xml");
+	loadTextPlist("resources/Text/PlantsText.xml");
+
 	/* 循环加载文本 */
 	for (auto& i : _global->userInformation->getTextPath())
 	{
-		ValueVector Text = _files->getValueVectorFromFile(i.second);
-		for (auto& file : Text)
+		std::string path = i.second;
+		std::string lower = path;
+		std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return (char)std::tolower(c); });
+		if (lower.size() >= 5 && lower.compare(lower.size() - 5, 5, ".json") == 0)
 		{
-			auto file_map = file.asValueMap();
-			_global->userInformation->getGameText().insert(pair<string, string>(file_map.at("id").asString(), file_map.at("info").asString()));
+			loadLanguageJson(path);
+		}
+		else if (lower.size() >= 4 && lower.compare(lower.size() - 4, 4, ".xml") == 0)
+		{
+			loadTextPlist(path);
+		}
+		else if (lower.size() >= 6 && lower.compare(lower.size() - 6, 6, ".plist") == 0)
+		{
+			loadTextPlist(path);
 		}
 		/* 加载回调 */
 		this->loadingTextCallBack();
+	}
+
+	ensureWorldDataKeys();
+}
+
+void LoadingScene::loadTextPlist(const std::string& path)
+{
+	if (!_files->isFileExist(path))
+	{
+		CCLOG("LoadingScene::loadTextPlist: %s not found", path.c_str());
+		return;
+	}
+	ValueVector Text = _files->getValueVectorFromFile(path);
+	auto& gameText = _global->userInformation->getGameText();
+	for (auto& file : Text)
+	{
+		if (file.getType() != cocos2d::Value::Type::MAP)continue;
+		auto file_map = file.asValueMap();
+		auto id = file_map.find("id");
+		auto info = file_map.find("info");
+		if (id == file_map.end() || info == file_map.end())continue;
+		if (id->second.getType() != cocos2d::Value::Type::STRING || info->second.getType() != cocos2d::Value::Type::STRING)continue;
+		gameText.insert(pair<string, string>(id->second.asString(), info->second.asString()));
+	}
+}
+
+void LoadingScene::loadLanguageJson(const std::string& path)
+{
+	auto& gameText = _global->userInformation->getGameText();
+	std::string text = _files->getStringFromFile(path);
+	if (text.empty() && path.rfind("resources/", 0) != 0)
+	{
+		/* 兼容以 resources/ 为搜索根目录的加载路径 */
+		text = _files->getStringFromFile("resources/" + path);
+	}
+	if (text.empty())
+	{
+		CCLOG("LoadingScene::loadLanguageJson: %s not found", path.c_str());
+		return;
+	}
+	if (text.size() >= 3 && (unsigned char)text[0] == 0xEF && (unsigned char)text[1] == 0xBB && (unsigned char)text[2] == 0xBF)
+	{
+		text.erase(0, 3);
+	}
+	rapidjson::Document doc;
+	doc.Parse(text.c_str());
+	if (doc.HasParseError() || !doc.IsObject())
+	{
+		CCLOG("LoadingScene::loadLanguageJson: %s parse error", path.c_str());
+		return;
+	}
+	std::string lang = UserDefault::getInstance()->getStringForKey("GAMELANGUAGE");
+	if (lang.empty() || !doc.HasMember(lang.c_str()) || !doc[lang.c_str()].IsArray())
+	{
+		lang = "中文";
+	}
+	if (!doc.HasMember(lang.c_str()) || !doc[lang.c_str()].IsArray())
+	{
+		CCLOG("LoadingScene::loadLanguageJson: language table \"%s\" missing in %s", lang.c_str(), path.c_str());
+		return;
+	}
+	const rapidjson::Value& rows = doc[lang.c_str()];
+	int loaded = 0;
+	for (rapidjson::SizeType i = 0; i < rows.Size(); ++i)
+	{
+		const rapidjson::Value& row = rows[i];
+		if (!row.IsArray() || row.Size() < 2)continue;
+		if (!row[0].IsString() || !row[1].IsString())continue;
+		gameText.insert(pair<string, string>(row[0].GetString(), row[1].GetString()));
+		loaded++;
+	}
+	CCLOG("LoadingScene::loadLanguageJson: loaded %d entries for language \"%s\"", loaded, lang.c_str());
+}
+
+void LoadingScene::ensureWorldDataKeys()
+{
+	auto& textPath = _global->userInformation->getTextPath();
+	/* World_1 / MirrorWorld_1 读取关卡数据时使用 GAMEWORLD_1DATAS(_DIF) 键 */
+	const std::pair<const char*, const char*> alias[] = {
+		{ "GAMEWORLD_1DATAS", "GameDataModernWorld" },
+		{ "GAMEWORLD_1DATAS_DIF", "GameDataModernWorldDif" },
+	};
+	for (const auto& a : alias)
+	{
+		if (textPath.find(a.first) == textPath.end())
+		{
+			auto src = textPath.find(a.second);
+			if (src != textPath.end())
+			{
+				textPath.insert(pair<string, string>(a.first, src->second));
+			}
+			else
+			{
+				CCLOG("LoadingScene::ensureWorldDataKeys: %s missing in TextPath", a.second);
+			}
+		}
+	}
+
+	/* 选卡与种植预览使用的动画键 "SunFlower_2" 是贴图名，Spine 资源键为 "SunFlower" */
+	auto& animationPath = _global->userInformation->getAnimationPath();
+	if (animationPath.find("SunFlower_2") == animationPath.end())
+	{
+		auto src = animationPath.find("SunFlower");
+		if (src != animationPath.end())
+		{
+			animationPath.insert(pair<string, string>("SunFlower_2", src->second));
+		}
 	}
 }
 
@@ -667,6 +799,15 @@ void LoadingScene::loadingAnimation()
 	/* 循环加载动画 */
 	for (auto& i : _global->userInformation->getAnimationPath())
 	{
+		/* 别名键指向已加载的数据时直接复用，避免重复解析 */
+		auto loaded = _global->userInformation->getAnimationData().find(i.second);
+		if (loaded != _global->userInformation->getAnimationData().end())
+		{
+			_global->userInformation->getAnimationData()[i.first] = loaded->second;
+			this->loadingAnimationCallBack();
+			continue;
+		}
+
 		/* 临时存储文件名字 */
 		char JsonName[128], AtlasName[128];
 
@@ -681,6 +822,11 @@ void LoadingScene::loadingAnimation()
 
 		/* 把加载到的动画放入map中*/
 		_global->userInformation->getAnimationData().insert(pair<string, spSkeletonData*>(i.second, skeletonData));
+		if (i.first != i.second)
+		{
+			/* 别名键（如 SunFlower_2 -> SunFlower）共享同一份骨骼数据 */
+			_global->userInformation->getAnimationData().insert(pair<string, spSkeletonData*>(i.first, skeletonData));
+		}
 
 		/* 进行回调 */
 		this->loadingAnimationCallBack();

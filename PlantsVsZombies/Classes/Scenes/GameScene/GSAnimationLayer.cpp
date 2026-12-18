@@ -120,7 +120,7 @@ void GSAnimationLayer::deletePlants()
 
 Zombies* GSAnimationLayer::createDifferentZombies(ZombiesType zombiesType)
 {
-	Zombies* zombies;
+	Zombies* zombies = nullptr;
 	switch (zombiesType)
 	{
 	case ZombiesType::CommonZombies:          zombies = new CommonZombies(this);          break;
@@ -148,6 +148,11 @@ void GSAnimationLayer::createZombies()
 	auto zombies = createDifferentZombies(static_cast<ZombiesType>(
 		controlLayerInformation->_zombiesAppearControl->createDifferentTypeZombies(
 			controlLayerInformation->_zombiesAppearControl->getZombiesAppearFrequency())));
+	if (zombies == nullptr)
+	{
+		CCLOG("[Warning] Unsupported zombies type skipped");
+		return;
+	}
 	zombies->setZombiePosition(Vec2(1780 + number(_random), controlLayerInformation->_zombiesAppearControl->getEqualProbabilityForRow()));
 	zombies->createZombie();
 	zombies->setZombieAttributeForGameType();
@@ -160,6 +165,11 @@ void GSAnimationLayer::createZombiesOnSurvival()
 	uniform_int_distribution<unsigned>number(0, 500);
 	auto zombies = createDifferentZombies(static_cast<ZombiesType>(
 		controlLayerInformation->_zombiesAppearControl->createDifferentTypeZombies()));
+	if (zombies == nullptr)
+	{
+		CCLOG("[Warning] Unsupported zombies type skipped");
+		return;
+	}
 	zombies->setZombiePosition(Vec2(1780 + number(_random), controlLayerInformation->_zombiesAppearControl->getEqualProbabilityForRow()));
 	zombies->createZombie();
 	zombies->setZombieAttributeForGameType();

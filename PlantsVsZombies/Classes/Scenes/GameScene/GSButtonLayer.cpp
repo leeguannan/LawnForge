@@ -236,7 +236,7 @@ void GSButtonLayer::createPlantsCard()
 	int i = -1;
 	for (auto& card : _global->userInformation->getUserSelectCrads())
 	{
-		auto cardBackgroundImag = Button::create("SeedPacket_Larger.png", "SeedPacket_Larger.png", "", TextureResType::PLIST);
+		auto cardBackgroundImag = Button::create("SeedPacket1.png", "SeedPacket1.png", "", TextureResType::PLIST);
 		cardBackgroundImag->setPosition(Vec2(105, 1008 - 103 * ++i));
 		cardBackgroundImag->setEnabled(false);
 		cardBackgroundImag->setColor(Color3B::GRAY);

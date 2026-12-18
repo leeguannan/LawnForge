@@ -13,24 +13,37 @@ using namespace cocos2d::experimental;
 
 void PlayMusic::playMusic(const std::string& musicName, const bool isControlVolume)
 {
+	auto& musicPath = Global::getInstance()->userInformation->getMusicPath();
+	auto it = musicPath.find(musicName);
+	if (it == musicPath.end())
+	{
+		CCLOG("PlayMusic: music key \"%s\" not found in MusicPath.xml", musicName.c_str());
+		return;
+	}
 	if (isControlVolume)
 	{
 		if (Global::getInstance()->userInformation->getSoundEffectVolume() > 0)
 		{
-			AudioEngine::setVolume(AudioEngine::play2d(
-				Global::getInstance()->userInformation->getMusicPath().find(musicName)->second),
+			AudioEngine::setVolume(AudioEngine::play2d(it->second),
 				Global::getInstance()->userInformation->getSoundEffectVolume());
 		}
 	}
 	else
 	{
-		AudioEngine::play2d(Global::getInstance()->userInformation->getMusicPath().find(musicName)->second);
+		AudioEngine::play2d(it->second);
 	}
 }
 
 int PlayMusic::playMusic(const std::string& musicName, const int)
 {
-	return AudioEngine::play2d(Global::getInstance()->userInformation->getMusicPath().find(musicName)->second);
+	auto& musicPath = Global::getInstance()->userInformation->getMusicPath();
+	auto it = musicPath.find(musicName);
+	if (it == musicPath.end())
+	{
+		CCLOG("PlayMusic: music key \"%s\" not found in MusicPath.xml", musicName.c_str());
+		return -1;
+	}
+	return AudioEngine::play2d(it->second);
 }
 
 int PlayMusic::changeBgMusic(const std::string& _musicName, bool _loop)
@@ -43,7 +56,14 @@ int PlayMusic::changeBgMusic(const std::string& _musicName, bool _loop)
 	Global::getInstance()->userInformation->getBackgroundMusic().clear();
 
 	/* 播放新的背景音乐 */
-	int AudioID = AudioEngine::play2d(Global::getInstance()->userInformation->getMusicPath().find(_musicName)->second, _loop);
+	auto& musicPath = Global::getInstance()->userInformation->getMusicPath();
+	auto it = musicPath.find(_musicName);
+	if (it == musicPath.end())
+	{
+		CCLOG("PlayMusic: music key \"%s\" not found in MusicPath.xml", _musicName.c_str());
+		return -1;
+	}
+	int AudioID = AudioEngine::play2d(it->second, _loop);
 	AudioEngine::setVolume(AudioID, Global::getInstance()->userInformation->getBackGroundMusicVolume());
 
 	Global::getInstance()->userInformation->getBackgroundMusic().push_back(AudioID);

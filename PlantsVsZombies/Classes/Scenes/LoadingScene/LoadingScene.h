@@ -37,6 +37,9 @@ private:
 
 	void loadUserData();                              /* 加载用户数据 */
 	void loadingText();                               /* 加载文字 */
+	void loadLanguageJson(const std::string& path);   /* 解析 language.json 语言表 */
+	void loadTextPlist(const std::string& path);      /* 解析 GameText/PlantsText 等 XML plist 文本表 */
+	void ensureWorldDataKeys();                       /* 为关卡数据补全 GAMEWORLD_1DATAS 键 */
 	void loadingImage();                              /* 加载图片 */
 	void loadingMusic();                              /* 加载音乐 */
 	void loadingAnimation();                          /* 加载动画 */

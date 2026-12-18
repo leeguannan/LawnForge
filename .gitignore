@@ -74,7 +74,7 @@ pnpm-debug.log*
 PlantsVsZombies/build-mac/
 PlantsVsZombies/build/
 # 受版权保护的第三方大体积素材不入库，仅保留 README/说明与脚本
-PlantsVsZombies/Resources/resources/images/
-PlantsVsZombies/Resources/resources/music/
-PlantsVsZombies/Resources/resources/animations/
-PlantsVsZombies/Resources/resources/fonts/
+# 解包后的原版资源包含大小写混合目录（Animations/Images/Music/Text 等），统一用通配忽略，
+# 只保留仓库原有的资源说明文件。
+PlantsVsZombies/Resources/resources/*
+!PlantsVsZombies/Resources/resources/资源说明（重要）.txt
