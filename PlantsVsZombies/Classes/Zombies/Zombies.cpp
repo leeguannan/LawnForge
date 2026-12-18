@@ -7,6 +7,7 @@
 
 #include "Zombies.h"
 #include "Plants/Plants.h"
+#include "Based/StatusEffect.h"
 
 #include "Scenes/GameScene/GSInformationLayer.h"
 #include "Scenes/GameScene/GSGameResultJudgement.h"
@@ -151,11 +152,23 @@ void Zombies::setZombieTag(const int& tag)
 void Zombies::setZombieCurrentSpeed(const int currentSpeed)
 {
 	_currentSpeed = currentSpeed;
+	/* 外部（植物恢复移动等）重置当前速度时，同步状态基线，避免被后续状态更新覆盖 */
+	if (!_statusEffects.empty())
+	{
+		_statusBaselineSpeed = static_cast<float>(currentSpeed);
+		_statusAppliedSpeed = static_cast<float>(currentSpeed);
+	}
 }
 
 void Zombies::setZombieStop()
 {
 	_currentSpeed = 0;
+	/* 啃食等行为会主动停止移动；若正处于状态效果中，同步状态基线为 0，防止下一帧被状态更新重新拉起 */
+	if (!_statusEffects.empty())
+	{
+		_statusBaselineSpeed = 0.0f;
+		_statusAppliedSpeed = 0.0f;
+	}
 }
 
 void Zombies::setZombieIsShow(const bool isShow)
@@ -730,6 +743,108 @@ void Zombies::zombieFadeOutAnimation()
 						}), nullptr));
 			}
 		});
+}
+
+void Zombies::applyStatusEffect(StatusEffectType type, float duration, float magnitude)
+{
+	if (!StatusEffectLogic::canApply(_isImmuneToSlow, _isImmuneToFreeze, type))
+	{
+		return;
+	}
+	StatusEffectLogic::apply(_statusEffects, type, duration, magnitude);
+}
+
+bool Zombies::hasStatusEffect(StatusEffectType type) const
+{
+	return StatusEffectLogic::findEffect(_statusEffects, type) != nullptr;
+}
+
+float Zombies::getEffectiveSpeedScale() const
+{
+	return StatusEffectLogic::getSpeedScale(_statusEffects);
+}
+
+void Zombies::updateStatusEffects(float delta)
+{
+	if (_statusEffects.empty())
+	{
+		/* 无任何状态：零开销快路径，不触碰任何既有速度/动画/颜色逻辑 */
+		_hasStatusBaseline = false;
+		_statusAppliedSpeed = -1.0f;
+		return;
+	}
+
+	/* 外部（如僵尸倒地 filldown 事件）直接把 _currentSpeed 清零：同步状态基线为 0，保持停止状态 */
+	if (_hasStatusBaseline && _statusBaselineSpeed > 0.0f && _currentSpeed == 0.0f && _statusAppliedSpeed > 0.0f)
+	{
+		_statusBaselineSpeed = 0.0f;
+		_statusAppliedSpeed = 0.0f;
+	}
+
+	/* 1. 递减持续时间并移除过期效果 */
+	for (auto it = _statusEffects.begin(); it != _statusEffects.end();)
+	{
+		it->remainingSeconds -= delta;
+		if (it->remainingSeconds <= 0.0f)
+		{
+			it = _statusEffects.erase(it);
+		}
+		else
+		{
+			++it;
+		}
+	}
+
+	/* 2. 持续伤害：Poison 按 delta 扣减当前血量，并走既有受伤/死亡流程 */
+	const StatusEffect* poison = StatusEffectLogic::findEffect(_statusEffects, StatusEffectType::Poison);
+	if (poison && _currentBloodVolume > 0.0f && _zombiesAnimation && _zombiesAnimation->isVisible())
+	{
+		_currentBloodVolume -= poison->magnitude * delta;
+		/* 触发一次既有受伤检测，保证中毒致死能正常播放死亡流程 */
+		zombieInjuredEventUpdate();
+	}
+
+	/* 3. 汇总移速倍率，同步 _currentSpeed 与动画速率/颜色 */
+	const float speedScale = StatusEffectLogic::getSpeedScale(_statusEffects);
+
+	if (_statusEffects.empty())
+	{
+		/* 本帧全部到期：恢复状态生效前的速度与动画速率，清除视觉反馈 */
+		if (_hasStatusBaseline)
+		{
+			_currentSpeed = _statusBaselineSpeed;
+			_statusAppliedSpeed = -1.0f;
+			if (_zombiesAnimation)
+			{
+				_zombiesAnimation->setTimeScale(_statusBaselineTimeScale);
+				_zombiesAnimation->setColor(Color3B::WHITE);
+			}
+			_hasStatusBaseline = false;
+		}
+		return;
+	}
+
+	if (!_hasStatusBaseline)
+	{
+		/* 首次进入状态：记录当前 _currentSpeed（此时尚未被状态改写）与动画基础速率 */
+		_statusBaselineSpeed = _currentSpeed;
+		_statusBaselineTimeScale = _zombiesAnimation ? _zombiesAnimation->getTimeScale() : 1.0f;
+		_hasStatusBaseline = true;
+	}
+
+	/* 停止（如正在啃食）或死亡时不再改写移动速度；只按冻结/减速是否生效保持状态显示 */
+	const bool isDead = _currentBloodVolume <= 0.0f || !_zombiesAnimation || !_zombiesAnimation->isVisible();
+	if (!isDead && _statusBaselineSpeed > 0.0f)
+	{
+		_currentSpeed = _statusBaselineSpeed * speedScale;
+		_statusAppliedSpeed = _currentSpeed;
+	}
+
+	if (_zombiesAnimation && !isDead)
+	{
+		_zombiesAnimation->setTimeScale(std::max(0.0f, _statusBaselineTimeScale * speedScale));
+		_zombiesAnimation->setColor(StatusEffectLogic::getColor(_statusEffects));
+	}
 }
 
 void Zombies::playZombieSoundEffect()

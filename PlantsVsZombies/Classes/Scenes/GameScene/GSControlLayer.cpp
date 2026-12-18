@@ -541,7 +541,7 @@ void GSControlLayer::mouseDownControl(EventMouse* eventmouse)
 
 			/* 加上所需的阳光数并更新 */
 			_global->userInformation->setSunNumbers(_global->userInformation->getSunNumbers() +
-				buttonLayerInformation->plantsInformation->PlantsNeedSunNumbers[static_cast<unsigned int>(buttonLayerInformation->mouseSelectImage->selectPlantsId)]);
+				buttonLayerInformation->plantsInformation->PlantsNeedSunNumbers(static_cast<unsigned int>(buttonLayerInformation->mouseSelectImage->selectPlantsId)));
 			informationLayerInformation->updateSunNumbers();
 
 			/* 植物要求更新 */
@@ -579,7 +579,7 @@ void GSControlLayer::mouseDownControl(EventMouse* eventmouse)
 				buttonLayerInformation->plantsCards[static_cast<unsigned int>(buttonLayerInformation->mouseSelectImage->selectPlantsId)].plantsCards->setEnabled(false);
 				buttonLayerInformation->plantsCards[static_cast<unsigned int>(buttonLayerInformation->mouseSelectImage->selectPlantsId)].plantsCards->setColor(Color3B::GRAY);
 				buttonLayerInformation->plantsCards[static_cast<unsigned int>(buttonLayerInformation->mouseSelectImage->selectPlantsId)].progressTimer->runAction(
-					Sequence::create(ProgressFromTo::create(buttonLayerInformation->plantsInformation->PlantsCoolTime[static_cast<unsigned int>(buttonLayerInformation->mouseSelectImage->selectPlantsId)], 100, 0),
+					Sequence::create(ProgressFromTo::create(buttonLayerInformation->plantsInformation->PlantsCoolTime(static_cast<unsigned int>(buttonLayerInformation->mouseSelectImage->selectPlantsId)), 100, 0),
 						CallFunc::create([=]() { buttonLayerInformation->plantsCards[plantsTag].timeBarIsFinished = true; }), nullptr)
 				);
 				removePreviewPlant();
@@ -600,7 +600,7 @@ void GSControlLayer::mouseDownControl(EventMouse* eventmouse)
 
 					/* 加上所需的阳光数并更新 */
 					_global->userInformation->setSunNumbers(_global->userInformation->getSunNumbers() +
-						buttonLayerInformation->plantsInformation->PlantsNeedSunNumbers[static_cast<unsigned int>(buttonLayerInformation->mouseSelectImage->selectPlantsId)]);
+						buttonLayerInformation->plantsInformation->PlantsNeedSunNumbers(static_cast<unsigned int>(buttonLayerInformation->mouseSelectImage->selectPlantsId)));
 					informationLayerInformation->updateSunNumbers();
 
 					/* 植物要求更新 */

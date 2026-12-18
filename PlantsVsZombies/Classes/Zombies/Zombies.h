@@ -7,9 +7,11 @@
 
 #pragma once
 #include <random>
+#include <vector>
 
 #include "cocos2d.h"
 #include "Based/LevelData.h"
+#include "Based/StatusEffect.h"
 #include "spine/spine.h"
 #include "Based/GlobalVariable.h"
 #include "spine/spine-cocos2dx.h"
@@ -389,6 +391,36 @@ public:
 	 */
 	virtual void playZombieSoundEffect();
 
+	/**
+	 * 施加状态效果（Buff / Debuff）：同类型效果刷新持续时间并取更强倍率，不无限叠加
+	 */
+	virtual void applyStatusEffect(StatusEffectType type, float duration, float magnitude);
+
+	/**
+	 * 每帧更新状态效果：递减持续时间、移除过期效果、结算持续伤害、同步移速倍率与动画/颜色反馈
+	 */
+	virtual void updateStatusEffects(float delta);
+
+	/**
+	 * 是否持有某类状态效果
+	 */
+	virtual bool hasStatusEffect(StatusEffectType type) const;
+
+	/**
+	 * 当前综合移速倍率（无状态时为 1.0f）
+	 */
+	virtual float getEffectiveSpeedScale() const;
+
+	/**
+	 * 当僵尸移动到植物面前、准备啃食前触发；返回 true 表示僵尸已自行接管本次交互（跳过默认啃食）
+	 */
+	virtual bool onEncounterPlant(Plants* plant) { return false; }
+
+	/**
+	 * 是否可被常规植物伤害/击退（替代 Plants.cpp 中的枚举特判）
+	 */
+	virtual bool isSpecialImmune() const { return false; }
+
 protected:
 	/*
 	 *初始化僵尸
@@ -525,6 +557,13 @@ protected:
 	float _currentBodyShieldVolume;           // 当前护盾1血量
 	float _speed;                             // 存储移动速度
 	float _currentSpeed;                      // 移动速度
+	std::vector<StatusEffect> _statusEffects; // 当前状态效果列表
+	bool _isImmuneToSlow = false;             // 是否免疫减速
+	bool _isImmuneToFreeze = false;           // 是否免疫冰冻
+	bool _hasStatusBaseline = false;          // 是否已保存状态生效前的速度/时间缩放基线
+	float _statusBaselineSpeed = 0.0f;        // 状态生效前的 _currentSpeed 基线
+	float _statusBaselineTimeScale = 1.0f;    // 状态生效前的动画时间缩放基线
+	float _statusAppliedSpeed = -1.0f;         // 上一帧由状态系统写入的 _currentSpeed（-1 表示未写入）
 	bool _isHaveShield;                       // 是否有护盾
 	bool _isUseForGameType;                   // 是否被使用在游戏类型
 	bool _isEat;                              // 是否在吃植物

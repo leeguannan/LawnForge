@@ -19,6 +19,9 @@ public:
     virtual void createPreviewZombie() override;
     virtual void playZombieSoundEffect() override;
 
+    /* 雪人僵尸免疫常规植物的啃食/减速类交互，保持原有特判语义 */
+    virtual bool isSpecialImmune() const override { return true; }
+
 CC_CONSTRUCTOR_ACCESS:
     SnowZombies(Node* node = nullptr);
 

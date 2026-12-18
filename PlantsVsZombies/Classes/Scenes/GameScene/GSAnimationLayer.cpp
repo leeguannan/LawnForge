@@ -227,6 +227,10 @@ void GSAnimationLayer::zombiesEventUpdate(float delta)
 {
 	for (auto zombie = ZombiesGroup.begin(); zombie != ZombiesGroup.end();)
 	{
+		if ((*zombie)->getZombieIsSurvive())
+		{
+			(*zombie)->updateStatusEffects(delta); /* 状态效果生命周期与移速/动画同步 */
+		}
 		(*zombie)->setZombieMove(delta);
 		(*zombie)->zombieInjuredEventUpdate();
 		(*zombie)->playZombieSoundEffect();
