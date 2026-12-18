@@ -61,6 +61,11 @@ public:
 	static string getZombieAniamtionName(ZombiesType zombiestype);
 
 	/**
+	 *判断僵尸类型是否为当前版本可实例化的类型
+	 */
+	static bool isValidZombiesType(ZombiesType zombiestype);
+
+	/**
 	 *删除僵尸
 	 */
 	static void zombiesDeleteUpdate(list<Zombies*>::iterator& zombie);

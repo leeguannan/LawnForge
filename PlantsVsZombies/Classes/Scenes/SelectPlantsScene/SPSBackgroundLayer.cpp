@@ -135,6 +135,10 @@ void SPSBackgroundLayer::createMordernPreviewZombies()
 		for (int j = 0; j < k; ++j)
 		{
 			auto zombies = createDifferentZombies(i);
+			if (zombies == nullptr)
+			{
+				continue;
+			}
 			zombies->setZombiePosition(getPreviewZombiesPosition(n1, n2));
 			zombies->setZombieTag(_previewZombiesTag++);
 			zombies->createPreviewZombie();
@@ -205,7 +209,7 @@ bool SPSBackgroundLayer::cmp(PreviewZombies& a, PreviewZombies& b)
 
 Zombies* SPSBackgroundLayer::createDifferentZombies(const int& id)
 {
-	Zombies* zombies;
+	Zombies* zombies = nullptr;
 	switch (static_cast<ZombiesType>(_openLevelData->readLevelData(_openLevelData->getLevelNumber())->getZombiesType().at(id)))
 	{
 	case ZombiesType::CommonZombies:          zombies = CommonZombies::create(this);            break;

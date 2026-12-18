@@ -14,7 +14,8 @@
 using namespace spine;
 
 SPSSpriteLayer::SPSSpriteLayer() :
-	_seedChooser(nullptr)
+	_plantsAnimation(nullptr)
+,	_seedChooser(nullptr)
 ,	_plantCardScrollView(ScrollView::create())
 ,	_plantCardTextScrollView(ScrollView::create())
 ,	_global(Global::getInstance())
@@ -173,7 +174,7 @@ void SPSSpriteLayer::createPlantsCards()
 
 Button* SPSSpriteLayer::createButtons(const Vec2& vec2, const unsigned int& id)
 {
-	auto button = Button::create("SeedPacket_Larger.png", "", "", TextureResType::PLIST);
+	auto button = Button::create("SeedPacket1.png", "", "", TextureResType::PLIST);
 	button->setPosition(Vec2(vec2.x, _plantCardScrollView->getInnerContainerSize().height + vec2.y - 540));
 	button->setTitleColor(Color3B::RED);
 	button->setTitleFontSize(25);
@@ -302,7 +303,19 @@ Text* SPSSpriteLayer::showPlantsInformation(Button* button, const unsigned int i
 
 void SPSSpriteLayer::createPlantsImage(Button* button, const std::string& resource, const float& scale) const
 {
-	auto image = Sprite::createWithSpriteFrameName(resource + ".png");
+	/* 资源包里向日葵的卡片贴图帧名是 SunFlower.png（注册表沿用旧名 SunFlower_2），缺帧时回退到去掉 _2 后缀的帧名 */
+	std::string frameName = resource + ".png";
+	if (SpriteFrameCache::getInstance()->getSpriteFrameByName(frameName) == nullptr
+		&& resource.size() > 2 && resource.compare(resource.size() - 2, 2, "_2") == 0)
+	{
+		std::string fallbackName = resource.substr(0, resource.size() - 2) + ".png";
+		if (SpriteFrameCache::getInstance()->getSpriteFrameByName(fallbackName) != nullptr)
+		{
+			CCLOG("SPSSpriteLayer: frame '%s' not found, fallback to '%s'", frameName.c_str(), fallbackName.c_str());
+			frameName = fallbackName;
+		}
+	}
+	auto image = Sprite::createWithSpriteFrameName(frameName);
 	image->setScale(scale);
 	image->setPosition(Vec2(55, 50));
 	button->addChild(image);
@@ -311,7 +324,7 @@ void SPSSpriteLayer::createPlantsImage(Button* button, const std::string& resour
 void SPSSpriteLayer::createMoveButton(Button* button, const Vec2& vec2, const unsigned int& id)
 {
 	/* 创建移动卡牌 */
-	auto MoveCard = ui::Button::create("SeedPacket_Larger.png", "", "", TextureResType::PLIST);
+	auto MoveCard = ui::Button::create("SeedPacket1.png", "", "", TextureResType::PLIST);
 	MoveCard->setPosition(Vec2(vec2.x + 212, vec2.y + _plantCardScrollViewPercent));
 	MoveCard->setTitleColor(Color3B::RED);
 	MoveCard->setTitleFontSize(25);
@@ -453,6 +466,7 @@ void SPSSpriteLayer::createProhibit(Button* button)
 void SPSSpriteLayer::createPlantsAnimation(const std::string& filepath, const std::string& AnimationName, const std::string& skin, const Vec2& vec2, const float& scale)
 {
 	/* 创建动画 */
+	_plantsAnimation = nullptr;
 	auto iter = _global->userInformation->getAnimationData().find(filepath);
 	if (iter != _global->userInformation->getAnimationData().end())/* 如果可以找到 */
 	{
@@ -462,6 +476,10 @@ void SPSSpriteLayer::createPlantsAnimation(const std::string& filepath, const st
 		_plantsAnimation->setSkin(skin);
 		_plantsAnimation->setAnimation(0, AnimationName, true);
 		_plantsAnimation->setName("PlantsAnimation");
+	}
+	else
+	{
+		CCLOG("[Warning] SPSSpriteLayer: animation key '%s' not found", filepath.c_str());
 	}
 }
 
@@ -608,6 +626,11 @@ void SPSSpriteLayer::createAnimationAndText(const unsigned int& id)
 		break;
 	default:
 		break;
+	}
+	if (_plantsAnimation == nullptr)
+	{
+		/* 动画数据缺失时仍保留卡牌文字，仅跳过预览动画 */
+		return;
 	}
 	_seedChooser->addChild(_plantsAnimation);
 }

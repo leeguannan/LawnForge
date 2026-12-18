@@ -2,11 +2,14 @@
 """macOS 音频格式检查与转码脚本。
 
 macOS CoreAudio（AudioDecoder.mm）原生不支持 .ogg 解码，而游戏资源中大量
-BGM / 音效为 .ogg。本脚本：
+BGM / 音效为 .ogg 或伪装成 .lz 的 Ogg Vorbis（同一份音频常同时存在两种扩展名）。
+本脚本：
 
-1. 扫描 PlantsVsZombies/Resources/resources/ 下的 *.ogg 文件；
-2. 若存在 .ogg，调用 ffmpeg 转为 44.1kHz / 128kbps CBR 的 .mp3；
-3. 将 MusicPath.xml 中对应的扩展名映射从 .ogg 改为 .mp3，并同步改为真实存在的文件名。
+1. 扫描 PlantsVsZombies/Resources/resources/ 下的 *.ogg 与 *.lz 文件；
+2. 按基名归并后，调用 ffmpeg 转为 44.1kHz / 128kbps CBR 的 .mp3（同名 .mp3 已存在
+   且不旧于所有源文件时跳过）；
+3. 将 MusicPath.xml 中 .ogg 与 .lz 扩展名统一改写为 .mp3；
+4. --check 模式报告 .ogg / .lz 数量以及 MusicPath.xml 中残留的非 .mp3 引用。
 
 资源包仅含加密清单（*.reanim.compiled）时，在非 --check 模式下会先调用
 scripts/pvz_crypto.py 的解密逻辑，把 TextPath / ImagePath / MusicPath /
@@ -29,6 +32,7 @@ ROOT = "PlantsVsZombies/Resources/resources"
 TEXT_DIR = os.path.join(ROOT, "Text")
 MUSIC_PATH_XML = os.path.join(TEXT_DIR, "MusicPath.xml")
 AUDIO_EXTENSIONS = (".ogg", ".mp3", ".wav", ".aiff", ".aif", ".m4a")
+SOURCE_EXTENSIONS = (".ogg", ".lz")
 
 # 资源清单：加密输入为 <Name>.reanim.compiled，明文输出为 <Name>.xml
 MANIFEST_NAMES = ("TextPath", "ImagePath", "MusicPath", "AnimationPath")
@@ -84,24 +88,42 @@ def prepare_plain_manifests(text_dir=TEXT_DIR, dry_run=False):
     return generated, skipped, missing
 
 
-def find_ogg_files(root):
-    found = []
+def find_source_files(root, extensions=SOURCE_EXTENSIONS):
+    """返回按扩展名分类的源音频列表：{"ogg": [...], "lz": [...]}。"""
+    found = {ext.lstrip("."): [] for ext in extensions}
     if not os.path.isdir(root):
         return found
     for dirpath, _dirnames, filenames in os.walk(root):
         for fn in filenames:
-            if fn.lower().endswith(".ogg"):
-                found.append(os.path.join(dirpath, fn))
-    return sorted(found)
+            ext = os.path.splitext(fn)[1].lower()
+            if ext.lstrip(".") in found:
+                found[ext.lstrip(".")].append(os.path.join(dirpath, fn))
+    for key in found:
+        found[key].sort()
+    return found
 
 
-def convert_one(ogg_path, bitrate="128k"):
-    mp3_path = os.path.splitext(ogg_path)[0] + ".mp3"
-    if os.path.exists(mp3_path) and os.path.getmtime(mp3_path) >= os.path.getmtime(ogg_path):
+def plan_conversions(sources):
+    """按 .mp3 目标路径归并源文件，返回 [(mp3_path, [sources...]), ...]。
+
+    同一份音频可能同时有 .ogg 与 .lz 两个副本，它们都指向同一个 .mp3；
+    只有在 .mp3 不存在或旧于其中任一源文件时才需要转码。
+    """
+    groups = {}
+    for p in sources:
+        groups.setdefault(os.path.splitext(p)[0] + ".mp3", []).append(p)
+    return sorted(groups.items())
+
+
+def convert_group(mp3_path, group, bitrate="128k"):
+    newest = max(os.path.getmtime(p) for p in group)
+    if os.path.exists(mp3_path) and os.path.getmtime(mp3_path) >= newest:
         return mp3_path, False
+    # 以最新的一份源文件为准转码（.ogg 与 .lz 都是 Ogg Vorbis）
+    source = max(group, key=os.path.getmtime)
     cmd = [
         "ffmpeg", "-y", "-loglevel", "error",
-        "-i", ogg_path, "-ar", "44100", "-b:a", bitrate,
+        "-i", source, "-ar", "44100", "-b:a", bitrate,
         mp3_path,
     ]
     subprocess.run(cmd, check=True)
@@ -117,8 +139,37 @@ _ATTR_RE = re.compile(
 )
 
 
-def rewrite_music_path_xml(music_xml, ogg_paths, dry_run=False):
-    """把 MusicPath.xml 中指向 .ogg 的属性值改为对应 .mp3 文件名。
+_AUDIO_VALUE_RE = re.compile(r'\.(ogg|lz|wav|aiff|aif|m4a)$', re.IGNORECASE)
+
+
+def analyze_music_path_xml(music_xml, root=ROOT):
+    """统计 MusicPath.xml 的属性引用：总条目数、非 .mp3 音频引用、缺失的 .mp3。"""
+    total = 0
+    non_mp3 = []
+    missing = []
+    if not os.path.exists(music_xml):
+        return total, non_mp3, missing
+    with open(music_xml, "r", encoding="utf-8", errors="surrogateescape") as f:
+        text = f.read()
+    for m in _ATTR_RE.finditer(text):
+        v = m.group("qvalue") if m.group("quote") is not None else m.group("uvalue")
+        if "/" not in v:
+            continue
+        ext = os.path.splitext(v)[1].lower()
+        if ext == ".xml":
+            continue
+        total += 1
+        if ext != ".mp3":
+            non_mp3.append(v)
+            continue
+        rel = v[len("resources/"):] if v.startswith("resources/") else v
+        if not os.path.exists(os.path.join(root, rel)):
+            missing.append(v)
+    return total, non_mp3, missing
+
+
+def rewrite_music_path_xml(music_xml, source_paths, dry_run=False):
+    """把 MusicPath.xml 中指向 .ogg / .lz 的属性值改为对应 .mp3 文件名。
 
     MusicPath.xml 由 tinyxml2 解析：每个资源是一条带属性的 XML 元素
     （形如 <Music name="bgm_day" value="bgm_day.ogg"/>），属性值也可能写在
@@ -131,7 +182,7 @@ def rewrite_music_path_xml(music_xml, ogg_paths, dry_run=False):
 
     # 只为“确实已有对应 .mp3 产物”的音频改写映射，避免把转换失败的条目也指向不存在的文件
     converted_bases = set()
-    for p in ogg_paths:
+    for p in source_paths:
         mp3 = os.path.splitext(p)[0] + ".mp3"
         if os.path.exists(mp3) or dry_run:
             converted_bases.add(os.path.splitext(os.path.basename(p))[0])
@@ -147,7 +198,10 @@ def rewrite_music_path_xml(music_xml, ogg_paths, dry_run=False):
         quoted = m.group("quote") is not None
         v = m.group("qvalue") if quoted else m.group("uvalue")
         base, ext = os.path.splitext(v)
-        if ext.lower() != ".ogg" or os.path.splitext(os.path.basename(base))[0] not in converted_bases:
+        if ext.lower() not in (".ogg", ".lz"):
+            return m.group(0)
+        # 只剥离一次扩展名：mainmusic.mo3.1.lz -> mainmusic.mo3.1
+        if os.path.basename(base) not in converted_bases:
             return m.group(0)
         replacements += 1
         if quoted:
@@ -162,7 +216,7 @@ def rewrite_music_path_xml(music_xml, ogg_paths, dry_run=False):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="macOS .ogg -> .mp3 转码并同步 MusicPath.xml")
+    parser = argparse.ArgumentParser(description="macOS .ogg/.lz -> .mp3 转码并同步 MusicPath.xml")
     parser.add_argument("--check", action="store_true", help="仅检查数量，不执行转码/修改")
     parser.add_argument("--bitrate", default="128k", help="输出码率（默认 128k）")
     args = parser.parse_args(argv)
@@ -183,17 +237,29 @@ def main(argv=None):
             file=sys.stderr,
         )
 
-    ogg_files = find_ogg_files(ROOT)
+    by_ext = find_source_files(ROOT)
+    ogg_files = by_ext.get("ogg", [])
+    lz_files = by_ext.get("lz", [])
+    source_files = sorted(ogg_files + lz_files)
     checked = sum(1 for _d, _s, fns in os.walk(ROOT) for fn in fns if fn.lower().endswith(AUDIO_EXTENSIONS))
-    print(f"Audio files under {ROOT}: {checked} (ogg: {len(ogg_files)})")
+    mp3_files = sum(1 for _d, _s, fns in os.walk(ROOT) for fn in fns if fn.lower().endswith(".mp3"))
+    print(f"Audio files under {ROOT}: {checked} (ogg: {len(ogg_files)}, lz: {len(lz_files)}, mp3: {mp3_files})")
     if args.check:
         for p in ogg_files:
             print(f"  OGG: {p}")
+        for p in lz_files:
+            print(f"  LZ: {p}")
+        total, non_mp3, missing = analyze_music_path_xml(MUSIC_PATH_XML)
+        print(f"MusicPath.xml: entries={total}, non-mp3 references={len(non_mp3)}, missing .mp3={len(missing)}")
+        for v in non_mp3[:20]:
+            print(f"  NON-MP3: {v}")
+        for v in missing[:20]:
+            print(f"  MISSING: {v}")
         return 0
 
-    if not ogg_files:
-        # 没有 .ogg 仍需确保 MusicPath.xml 已生成（上面已完成解密）；无需转码
-        print("No .ogg files found; nothing to transcode.")
+    if not source_files:
+        # 没有源音频仍需确保 MusicPath.xml 已生成（上面已完成解密）；无需转码
+        print("No .ogg/.lz files found; nothing to transcode.")
         return 0
 
     if shutil.which("ffmpeg") is None:
@@ -201,21 +267,27 @@ def main(argv=None):
         return 3
 
     failures = 0
-    for p in ogg_files:
+    converted_count = 0
+    for mp3_path, group in plan_conversions(source_files):
         try:
-            mp3_path, converted = convert_one(p, args.bitrate)
-            print(f"{'converted' if converted else 'up-to-date'}: {p} -> {mp3_path}")
+            _out, converted = convert_group(mp3_path, group, args.bitrate)
+            converted_count += int(converted)
+            label = "converted" if converted else "up-to-date"
+            print(f"{label}: {' + '.join(group)} -> {mp3_path}")
         except subprocess.CalledProcessError as exc:
             failures += 1
-            print(f"FAILED: {p}: {exc}", file=sys.stderr)
+            print(f"FAILED: {mp3_path}: {exc}", file=sys.stderr)
 
-    replacements, exists = rewrite_music_path_xml(MUSIC_PATH_XML, ogg_files)
+    available_sources = [p for p in source_files if os.path.exists(os.path.splitext(p)[0] + ".mp3")]
+    replacements, exists = rewrite_music_path_xml(MUSIC_PATH_XML, available_sources)
     if not exists:
         print(f"WARNING: {MUSIC_PATH_XML} not found; extension mapping unchanged.")
     else:
-        print(f"MusicPath.xml: updated {replacements} line(s) referencing .ogg -> .mp3")
+        print(f"MusicPath.xml: updated {replacements} line(s) referencing .ogg/.lz -> .mp3")
+    total, non_mp3, missing = analyze_music_path_xml(MUSIC_PATH_XML)
+    print(f"MusicPath.xml: entries={total}, non-mp3 references={len(non_mp3)}, missing .mp3={len(missing)}")
 
-    print(f"Done. ogg={len(ogg_files)}, failed={failures}")
+    print(f"Done. ogg={len(ogg_files)}, lz={len(lz_files)}, converted={converted_count}, failed={failures}, mapping_updated={replacements}")
     return 1 if failures else 0
 
 

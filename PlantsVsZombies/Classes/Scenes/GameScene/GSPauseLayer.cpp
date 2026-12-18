@@ -68,7 +68,13 @@ void GSPauseLayer::createDialog()
 
 void GSPauseLayer::showAniamtions()
 {
-    auto pauseAnimation = SkeletonAnimation::createWithData(_global->userInformation->getAnimationData().find("raptor")->second);
+    auto iter = _global->userInformation->getAnimationData().find("raptor");
+    if (iter == _global->userInformation->getAnimationData().end() || iter->second == nullptr)
+    {
+        CCLOG("[Warning] GSPauseLayer: animation key 'raptor' not found");
+        return;
+    }
+    auto pauseAnimation = SkeletonAnimation::createWithData(iter->second);
     pauseAnimation->setAnimation(0, "walk", true);
     pauseAnimation->setPosition(Vec2(_levelObjiectives->getContentSize().width / 2.f - 40, 50));
     pauseAnimation->setGlobalZOrder(10);

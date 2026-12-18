@@ -63,7 +63,19 @@ SkeletonAnimation* Plants::plantInit(const std::string& plantname, const std::st
 
 void Plants::imageInit(const std::string& name, const Vec2& position)
 {
-	_plantImage = Sprite::createWithSpriteFrameName(name + ".png");
+	/* 与卡片贴图一致：内部贴图名缺失时回退到去掉 _2 后缀的帧名（SunFlower_2 -> SunFlower） */
+	std::string frameName = name + ".png";
+	if (SpriteFrameCache::getInstance()->getSpriteFrameByName(frameName) == nullptr
+		&& name.size() > 2 && name.compare(name.size() - 2, 2, "_2") == 0)
+	{
+		std::string fallbackName = name.substr(0, name.size() - 2) + ".png";
+		if (SpriteFrameCache::getInstance()->getSpriteFrameByName(fallbackName) != nullptr)
+		{
+			CCLOG("Plants::imageInit: frame '%s' not found, fallback to '%s'", frameName.c_str(), fallbackName.c_str());
+			frameName = fallbackName;
+		}
+	}
+	_plantImage = Sprite::createWithSpriteFrameName(frameName);
 	_plantImage->setPosition(position);
 	_plantImage->setName("Preview");
 	_plantImage->setOpacity(150);
