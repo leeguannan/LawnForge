@@ -99,10 +99,13 @@ def read_textpath():
 
 # ----------------------------------------------------------------------------- 从源码读取引擎事实
 def source_facts():
-    zombies_h = open(os.path.join(CLASSES, "Zombies", "Zombies.h"), encoding="utf-8").read()
-    m = re.search(r"enum class ZombiesType\s*\{(.*?)\};", zombies_h, re.S)
+    """Read the real engine's enum, range check, factory and identity table."""
+    zombies_h = open(os.path.join(CLASSES, "Zombies", "LZZombies.h"), encoding="utf-8").read()
+    body = re.sub(r"/\*.*?\*/", "", zombies_h, flags=re.S)
+    body = re.sub(r"//[^\n]*", "", body)
+    m = re.search(r"enum class ZombiesType\s*\{(.*?)\};", body, re.S)
     if not m:
-        raise RuntimeError("enum class ZombiesType not found in Zombies.h")
+        raise RuntimeError("enum class ZombiesType not found in LZZombies.h")
     enums = {}
     next_value = 0
     for item in m.group(1).split(","):
@@ -114,22 +117,42 @@ def source_facts():
             next_value = int(val, 0)
         else:
             name = item
+        if not re.match(r"^\w+$", name):
+            raise RuntimeError("unexpected ZombiesType item: %r" % name)
         enums[name] = next_value
         next_value += 1
 
-    zombies_cpp = open(os.path.join(CLASSES, "Zombies", "Zombies.cpp"), encoding="utf-8").read()
-    m = re.search(r"bool Zombies::isValidZombiesType\(ZombiesType[^)]*\)\s*\{(.*?)\n\}", zombies_cpp, re.S)
-    valid = set(enums[n] for n in re.findall(r"case ZombiesType::(\w+):", m.group(1))) if m else set()
+    m = re.search(r"bool (?:Zombies::)?isValidZombiesType\(ZombiesType[^)]*\)\s*\{(.*?)\}", body, re.S)
+    if not m:
+        raise RuntimeError("inline Zombies::isValidZombiesType not found in LZZombies.h")
+    v = re.search(r">=\s*(\d+)\s*&&.*?<=\s*(\d+)", m.group(1))
+    if not v:
+        raise RuntimeError("cannot parse Zombies::isValidZombiesType bounds")
+    valid = set(range(int(v.group(1)), int(v.group(2)) + 1))
 
     anim_cpp = open(os.path.join(CLASSES, "Scenes", "GameScene", "GSAnimationLayer.cpp"), encoding="utf-8").read()
     m = re.search(r"Zombies\* GSAnimationLayer::createDifferentZombies\(ZombiesType[^)]*\)\s*\{(.*?)\n\}", anim_cpp, re.S)
-    factory = set(enums[n] for n in re.findall(r"case ZombiesType::(\w+):\s*zombies\s*=\s*new\s+\w+\(this\)", m.group(1))) if m else set()
+    if not m:
+        raise RuntimeError("GSAnimationLayer::createDifferentZombies not found")
+    pairs = re.findall(r"case ZombiesType::(\w+):\s*return\s+new\s+(\w+)\(this\)", m.group(1))
+    factory = set(enums[n] for n, cls in pairs if n in enums)
+    # Every instantiated class must bear the same name as the enum value.
+    if any(a != b for a, b in pairs):
+        raise RuntimeError("factory class name differs from enum: %s" % [(a,b) for a,b in pairs if a != b])
+
+    preview_cpp = open(os.path.join(CLASSES, "Scenes", "SelectPlantsScene", "SPSBackgroundLayer.cpp"), encoding="utf-8").read()
+    pm = re.search(r"Zombies\* SPSBackgroundLayer::createDifferentZombies\(const int[^)]*\)\s*\{(.*?)\n\}", preview_cpp, re.S)
+    preview = set(enums[n] for n, cls in re.findall(r"case ZombiesType::(\w+):\s*return\s+(\w+)::create\(this\)", pm.group(1)) if n in enums) if pm else set()
+    if preview != factory:
+        raise RuntimeError("preview factory disagrees with battle factory: missing=%s extra=%s" % (sorted(factory-preview), sorted(preview-factory)))
 
     compat_cpp = open(os.path.join(CLASSES, "Based", "ZombieTypeCompat.cpp"), encoding="utf-8").read()
-    engine_names = {int(a): (b, c) for a, b, c in re.findall(r"\{\s*(\d+)\s*,\s*\"(\w+)\"\s*,\s*\"([^\"]+)\"\s*\}", compat_cpp)}
-    mapping = {int(a): (b, int(c)) for a, b, c in re.findall(r"\{\s*(\d+)\s*,\s*\"(\w+)\"\s*,\s*(\d+)\s*\}", compat_cpp)}
+    engine_names = {int(a): (b, c) for a, b, c in re.findall(r'\{\s*(\d+)\s*,\s*"(\w+)"\s*,\s*"([^"]+)"\s*\}', compat_cpp)}
+    if any(engine_names.get(i, (None,))[0] != name for name, i in enums.items() if name != "None"):
+        raise RuntimeError("ZombieTypeCompat names are not identical to the engine enum")
+    # 新版数据 raw id == engine ZombiesType id; no approximate mapping remains.
+    mapping = {i: (engine_names[i][0], i) for i in engine_names}
     return enums, valid, factory, engine_names, mapping
-
 
 # ----------------------------------------------------------------------------- 单文件校验
 def is_int(v):
@@ -143,7 +166,7 @@ def detect_schema(doc, legacy_count):
             for t in v.get("ZombiesType", []) or []:
                 if is_int(t):
                     max_id = max(max_id, t)
-    return ("Extended43", max_id) if max_id > legacy_count else ("Legacy14", max_id)
+    return ("Extended43", max_id)
 
 
 def map_type(raw_id, schema, legacy_count, mapping):

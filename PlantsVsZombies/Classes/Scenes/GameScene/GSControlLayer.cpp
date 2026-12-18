@@ -28,6 +28,7 @@
 GameMapInformation::GameMapInformation():
    rowNumbers(5)
 ,  columnNumbers(9)
+,  mapRight(1690)
 {
 	MAP_INIT(plantsMap);
 	MAP_CAN_NOT_PLANT(plantsMap);

@@ -27,6 +27,7 @@ struct GameMapInformation
 	int plantsMap[5][9];               /* 植物种植地图 */
 	unsigned int rowNumbers;           /* 行数 */
 	unsigned int columnNumbers;        /* 列数 */
+	unsigned int mapRight;             /* 地图右侧世界坐标（新版僵尸移植） */
 };
 
 class GSControlLayer :public Layer

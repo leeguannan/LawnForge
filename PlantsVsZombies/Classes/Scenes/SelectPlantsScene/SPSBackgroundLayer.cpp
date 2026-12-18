@@ -209,24 +209,53 @@ bool SPSBackgroundLayer::cmp(PreviewZombies& a, PreviewZombies& b)
 
 Zombies* SPSBackgroundLayer::createDifferentZombies(const int& id)
 {
-	Zombies* zombies = nullptr;
-	switch (static_cast<ZombiesType>(_openLevelData->readLevelData(_openLevelData->getLevelNumber())->getZombiesType().at(id)))
+	const auto types = _openLevelData->readLevelData(_openLevelData->getLevelNumber())->getZombiesType();
+	if (id < 0 || static_cast<size_t>(id) >= types.size()) return nullptr;
+	switch (static_cast<ZombiesType>(types.at(id)))
 	{
-	case ZombiesType::CommonZombies:          zombies = CommonZombies::create(this);            break;
-	case ZombiesType::ConeZombies:            zombies = ConeZombies::create(this);              break;
-	case ZombiesType::BucketZombies:          zombies = BucketZombies::create(this);            break;
-	case ZombiesType::CommonDoorZombies:      zombies = CommonDoorZombies::create(this);        break;
-	case ZombiesType::ConeDoorZombies:        zombies = ConeDoorZombies::create(this);          break;
-	case ZombiesType::BucketDoorZombies:      zombies = BucketDoorZombies::create(this);        break;
-	case ZombiesType::LmpZombies:             zombies = LmpZombies::create(this);               break;
-	case ZombiesType::CommonFlagZombies:      zombies = CommonFlagZombies::create(this);        break;
-	case ZombiesType::ConeFlagZombies:        zombies = ConeFlagZombies::create(this);          break;
-	case ZombiesType::BucketFlagZombies:      zombies = BucketFlagZombies::create(this);        break;
-	case ZombiesType::CommonDoorFlagZombies:  zombies = CommonDoorFlagZombies::create(this);    break;
-	case ZombiesType::ConeDoorFlagZombies:    zombies = ConeDoorFlagZombies::create(this);      break;
-	case ZombiesType::BucketDoorFlagZombies:  zombies = BucketDoorFlagZombies::create(this);    break;
-	case ZombiesType::SnowZombies:            zombies = SnowZombies::create(this);              break;
-	default: break;
+	case ZombiesType::CommonZombies: return CommonZombies::create(this);
+	case ZombiesType::CommonFlagZombies: return CommonFlagZombies::create(this);
+	case ZombiesType::LmpZombies: return LmpZombies::create(this);
+	case ZombiesType::BalloonZombies: return BalloonZombies::create(this);
+	case ZombiesType::ConeZombies: return ConeZombies::create(this);
+	case ZombiesType::ConeZombies3: return ConeZombies3::create(this);
+	case ZombiesType::ConeFlagZombies: return ConeFlagZombies::create(this);
+	case ZombiesType::DoorZombies: return DoorZombies::create(this);
+	case ZombiesType::NewspaperZombies: return NewspaperZombies::create(this);
+	case ZombiesType::ConeZombies4: return ConeZombies4::create(this);
+	case ZombiesType::ConeZombies2: return ConeZombies2::create(this);
+	case ZombiesType::WoodZombies3: return WoodZombies3::create(this);
+	case ZombiesType::DoorZombies2: return DoorZombies2::create(this);
+	case ZombiesType::WoodZombies2: return WoodZombies2::create(this);
+	case ZombiesType::StrongNewspaperZombies: return StrongNewspaperZombies::create(this);
+	case ZombiesType::WoodZombies: return WoodZombies::create(this);
+	case ZombiesType::DoorZombies3: return DoorZombies3::create(this);
+	case ZombiesType::CommonDoorZombies: return CommonDoorZombies::create(this);
+	case ZombiesType::CommonDoorFlagZombies: return CommonDoorFlagZombies::create(this);
+	case ZombiesType::BucketZombies: return BucketZombies::create(this);
+	case ZombiesType::BucketFlagZombies: return BucketFlagZombies::create(this);
+	case ZombiesType::BucketZombies2: return BucketZombies2::create(this);
+	case ZombiesType::BucketZombies3: return BucketZombies3::create(this);
+	case ZombiesType::BucketZombies4: return BucketZombies4::create(this);
+	case ZombiesType::BucketZombies5: return BucketZombies5::create(this);
+	case ZombiesType::BonesZombies2: return BonesZombies2::create(this);
+	case ZombiesType::DoorZombies4: return DoorZombies4::create(this);
+	case ZombiesType::BucketZombies6: return BucketZombies6::create(this);
+	case ZombiesType::ConeDoorZombies: return ConeDoorZombies::create(this);
+	case ZombiesType::ConeDoorFlagZombies: return ConeDoorFlagZombies::create(this);
+	case ZombiesType::BonesZombies: return BonesZombies::create(this);
+	case ZombiesType::SnowZombies: return SnowZombies::create(this);
+	case ZombiesType::DoorZombies5: return DoorZombies5::create(this);
+	case ZombiesType::BrickZombies: return BrickZombies::create(this);
+	case ZombiesType::BrickZombies2: return BrickZombies2::create(this);
+	case ZombiesType::BucketDoorZombies: return BucketDoorZombies::create(this);
+	case ZombiesType::BucketDoorFlagZombies: return BucketDoorFlagZombies::create(this);
+	case ZombiesType::Bucket4Door4Zombies: return Bucket4Door4Zombies::create(this);
+	case ZombiesType::NewspaperBrickZombies: return NewspaperBrickZombies::create(this);
+	case ZombiesType::Brick2Door3Zombies: return Brick2Door3Zombies::create(this);
+	case ZombiesType::BonesDoor5Zombies: return BonesDoor5Zombies::create(this);
+	case ZombiesType::BrickDoor5Zombies: return BrickDoor5Zombies::create(this);
+	case ZombiesType::GargantuarZombies: return GargantuarZombies::create(this);
+	default: return nullptr;
 	}
-	return zombies;
 }

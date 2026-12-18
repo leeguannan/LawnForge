@@ -124,26 +124,53 @@ void GSAnimationLayer::deletePlants()
 
 Zombies* GSAnimationLayer::createDifferentZombies(ZombiesType zombiesType)
 {
-	Zombies* zombies = nullptr;
 	switch (zombiesType)
 	{
-	case ZombiesType::CommonZombies:          zombies = new CommonZombies(this);          break;
-	case ZombiesType::ConeZombies:            zombies = new ConeZombies(this);            break;
-	case ZombiesType::BucketZombies:          zombies = new BucketZombies(this);          break;
-	case ZombiesType::CommonDoorZombies:      zombies = new CommonDoorZombies(this);      break;
-	case ZombiesType::ConeDoorZombies:        zombies = new ConeDoorZombies(this);        break;
-	case ZombiesType::BucketDoorZombies:      zombies = new BucketDoorZombies(this);      break;
-	case ZombiesType::LmpZombies:             zombies = new LmpZombies(this);             break;
-	case ZombiesType::CommonFlagZombies:      zombies = new CommonFlagZombies(this);      break;
-	case ZombiesType::ConeFlagZombies:        zombies = new ConeFlagZombies(this);        break;
-	case ZombiesType::BucketFlagZombies:      zombies = new BucketFlagZombies(this);      break;
-	case ZombiesType::CommonDoorFlagZombies:  zombies = new CommonDoorFlagZombies(this);  break;
-	case ZombiesType::ConeDoorFlagZombies:    zombies = new ConeDoorFlagZombies(this);    break;
-	case ZombiesType::BucketDoorFlagZombies:  zombies = new BucketDoorFlagZombies(this);  break;
-	case ZombiesType::SnowZombies:            zombies = new SnowZombies(this);            break;
-	default: break;
+	case ZombiesType::CommonZombies: return new CommonZombies(this);
+	case ZombiesType::CommonFlagZombies: return new CommonFlagZombies(this);
+	case ZombiesType::LmpZombies: return new LmpZombies(this);
+	case ZombiesType::BalloonZombies: return new BalloonZombies(this);
+	case ZombiesType::ConeZombies: return new ConeZombies(this);
+	case ZombiesType::ConeZombies3: return new ConeZombies3(this);
+	case ZombiesType::ConeFlagZombies: return new ConeFlagZombies(this);
+	case ZombiesType::DoorZombies: return new DoorZombies(this);
+	case ZombiesType::NewspaperZombies: return new NewspaperZombies(this);
+	case ZombiesType::ConeZombies4: return new ConeZombies4(this);
+	case ZombiesType::ConeZombies2: return new ConeZombies2(this);
+	case ZombiesType::WoodZombies3: return new WoodZombies3(this);
+	case ZombiesType::DoorZombies2: return new DoorZombies2(this);
+	case ZombiesType::WoodZombies2: return new WoodZombies2(this);
+	case ZombiesType::StrongNewspaperZombies: return new StrongNewspaperZombies(this);
+	case ZombiesType::WoodZombies: return new WoodZombies(this);
+	case ZombiesType::DoorZombies3: return new DoorZombies3(this);
+	case ZombiesType::CommonDoorZombies: return new CommonDoorZombies(this);
+	case ZombiesType::CommonDoorFlagZombies: return new CommonDoorFlagZombies(this);
+	case ZombiesType::BucketZombies: return new BucketZombies(this);
+	case ZombiesType::BucketFlagZombies: return new BucketFlagZombies(this);
+	case ZombiesType::BucketZombies2: return new BucketZombies2(this);
+	case ZombiesType::BucketZombies3: return new BucketZombies3(this);
+	case ZombiesType::BucketZombies4: return new BucketZombies4(this);
+	case ZombiesType::BucketZombies5: return new BucketZombies5(this);
+	case ZombiesType::BonesZombies2: return new BonesZombies2(this);
+	case ZombiesType::DoorZombies4: return new DoorZombies4(this);
+	case ZombiesType::BucketZombies6: return new BucketZombies6(this);
+	case ZombiesType::ConeDoorZombies: return new ConeDoorZombies(this);
+	case ZombiesType::ConeDoorFlagZombies: return new ConeDoorFlagZombies(this);
+	case ZombiesType::BonesZombies: return new BonesZombies(this);
+	case ZombiesType::SnowZombies: return new SnowZombies(this);
+	case ZombiesType::DoorZombies5: return new DoorZombies5(this);
+	case ZombiesType::BrickZombies: return new BrickZombies(this);
+	case ZombiesType::BrickZombies2: return new BrickZombies2(this);
+	case ZombiesType::BucketDoorZombies: return new BucketDoorZombies(this);
+	case ZombiesType::BucketDoorFlagZombies: return new BucketDoorFlagZombies(this);
+	case ZombiesType::Bucket4Door4Zombies: return new Bucket4Door4Zombies(this);
+	case ZombiesType::NewspaperBrickZombies: return new NewspaperBrickZombies(this);
+	case ZombiesType::Brick2Door3Zombies: return new Brick2Door3Zombies(this);
+	case ZombiesType::BonesDoor5Zombies: return new BonesDoor5Zombies(this);
+	case ZombiesType::BrickDoor5Zombies: return new BrickDoor5Zombies(this);
+	case ZombiesType::GargantuarZombies: return new GargantuarZombies(this);
+	default: return nullptr;
 	}
-	return zombies;
 }
 
 bool GSAnimationLayer::createZombies()
