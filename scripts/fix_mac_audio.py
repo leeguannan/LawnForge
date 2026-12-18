@@ -8,20 +8,80 @@ BGM / 音效为 .ogg。本脚本：
 2. 若存在 .ogg，调用 ffmpeg 转为 44.1kHz / 128kbps CBR 的 .mp3；
 3. 将 MusicPath.xml 中对应的扩展名映射从 .ogg 改为 .mp3，并同步改为真实存在的文件名。
 
+资源包仅含加密清单（*.reanim.compiled）时，在非 --check 模式下会先调用
+scripts/pvz_crypto.py 的解密逻辑，把 TextPath / ImagePath / MusicPath /
+AnimationPath 四个清单解出对应的明文 .xml，再继续转码与映射替换。因此按
+方案 A 解压资源包后，只需一条 `python3 scripts/fix_mac_audio.py` 即可完成资源适配。
+
 用法：
-    python3 scripts/fix_mac_audio.py            # 执行转码与映射更新
+    python3 scripts/fix_mac_audio.py            # 解密清单 + 转码 + 映射更新
     python3 scripts/fix_mac_audio.py --check    # 仅检查，不修改任何文件
 """
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
 
 ROOT = "PlantsVsZombies/Resources/resources"
-MUSIC_PATH_XML = os.path.join(ROOT, "Text", "MusicPath.xml")
+TEXT_DIR = os.path.join(ROOT, "Text")
+MUSIC_PATH_XML = os.path.join(TEXT_DIR, "MusicPath.xml")
 AUDIO_EXTENSIONS = (".ogg", ".mp3", ".wav", ".aiff", ".aif", ".m4a")
+
+# 资源清单：加密输入为 <Name>.reanim.compiled，明文输出为 <Name>.xml
+MANIFEST_NAMES = ("TextPath", "ImagePath", "MusicPath", "AnimationPath")
+ENCRYPTED_SUFFIX = ".reanim.compiled"
+
+# scripts/ 目录，用于导入同目录下的 pvz_crypto 解密实现
+SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def decrypt_manifest(cipher_path, plain_path):
+    """调用 pvz_crypto.py 的 decrypt 逻辑，把单个加密清单解密为明文文件。"""
+    if SCRIPTS_DIR not in sys.path:
+        sys.path.insert(0, SCRIPTS_DIR)
+    import pvz_crypto  # noqa: E402  (同目录脚本，按需导入)
+
+    with open(cipher_path, "rb") as f:
+        data = f.read()
+    plain = pvz_crypto.decrypt(data)
+    with open(plain_path, "wb") as f:
+        f.write(plain)
+    return len(plain)
+
+
+def prepare_plain_manifests(text_dir=TEXT_DIR, dry_run=False):
+    """资源包仅含 *.reanim.compiled 时，自动解密生成四个明文 .xml 清单。
+
+    逐个清单判断：明文 .xml 已存在则跳过（不覆盖用户已适配的文件）；不存在但
+    存在同名 *.reanim.compiled 则解密生成；两者都没有记为 missing。
+    返回 (generated, skipped, missing)：
+      generated —— 本次（--check 时为预演将）解出的明文清单名；
+      skipped   —— 明文 .xml 已存在而跳过的清单名；
+      missing   —— 解密失败、或既无明文也无密文的清单名。
+    dry_run（--check 模式）下不写任何文件。
+    """
+    generated, skipped, missing = [], [], []
+    for name in MANIFEST_NAMES:
+        xml_path = os.path.join(text_dir, name + ".xml")
+        cipher_path = os.path.join(text_dir, name + ".reanim.compiled")
+        if os.path.exists(xml_path):
+            skipped.append(name)
+            continue
+        if not os.path.isfile(cipher_path):
+            missing.append(name)
+            continue
+        if not dry_run:
+            try:
+                decrypt_manifest(cipher_path, xml_path)
+            except (OSError, ValueError) as exc:
+                print(f"ERROR: failed to decrypt {cipher_path}: {exc}", file=sys.stderr)
+                missing.append(name)
+                continue
+        generated.append(name)
+    return generated, skipped, missing
 
 
 def find_ogg_files(root):
@@ -48,42 +108,56 @@ def convert_one(ogg_path, bitrate="128k"):
     return mp3_path, True
 
 
-def rewrite_music_path_xml(music_xml, ogg_paths, dry_run=False):
-    """把 MusicPath.xml 中指向 .ogg 的值改为对应 .mp3 文件名。
+# 匹配 XML 属性 name="value" / name='value'（以及非标准无引号写法），
+# 只吞掉等号右侧的属性值，不越界到标签结束符 / 或下一个属性。
+_ATTR_RE = re.compile(
+    r'(?P<prefix>[A-Za-z_][A-Za-z0-9_.:-]*\s*=\s*)'
+    r'(?:(?P<quote>["\'])(?P<qvalue>[^"\']*)(?P=quote)'          # 带引号的值
+    r'|(?P<uvalue>[^"\'\s<>/]+))'                                # 无引号的值（遇到 / 或空白即止）
+)
 
-    该文件是 key=value 形式的简单映射表，按行处理以保留注释与顺序。
+
+def rewrite_music_path_xml(music_xml, ogg_paths, dry_run=False):
+    """把 MusicPath.xml 中指向 .ogg 的属性值改为对应 .mp3 文件名。
+
+    MusicPath.xml 由 tinyxml2 解析：每个资源是一条带属性的 XML 元素
+    （形如 <Music name="bgm_day" value="bgm_day.ogg"/>），属性值也可能写在
+    双引号/单引号内，或（非标准写法）无引号。这里用正则只替换属性值中以
+    .ogg 结尾的部分，保留标签、属性名、引号、缩进与换行；不依赖 key=value 行假设。
     """
     replacements = 0
     if not os.path.exists(music_xml):
         return replacements, False
+
+    # 只为“确实已有对应 .mp3 产物”的音频改写映射，避免把转换失败的条目也指向不存在的文件
+    converted_bases = set()
+    for p in ogg_paths:
+        mp3 = os.path.splitext(p)[0] + ".mp3"
+        if os.path.exists(mp3) or dry_run:
+            converted_bases.add(os.path.splitext(os.path.basename(p))[0])
+
     with open(music_xml, "r", encoding="utf-8", errors="surrogateescape") as f:
-        lines = f.readlines()
+        text = f.read()
 
-    mp3_by_base = {os.path.splitext(os.path.basename(p))[0]: os.path.splitext(os.path.basename(p))[0] + ".mp3"
-                   for p in ogg_paths}
-    new_lines = []
-    for line in lines:
-        stripped = line.strip()
-        if not stripped or stripped.startswith("<!--") or "=" not in line:
-            new_lines.append(line)
-            continue
-        key, _, value = line.partition("=")
-        v = value.strip()
-        changed = False
+    if not converted_bases:
+        return replacements, True
+
+    def _repl(m):
+        nonlocal replacements
+        quoted = m.group("quote") is not None
+        v = m.group("qvalue") if quoted else m.group("uvalue")
         base, ext = os.path.splitext(v)
-        if ext.lower() == ".ogg":
-            v = base + ".mp3"
-            changed = True
-        if v in mp3_by_base or os.path.splitext(v)[0] in mp3_by_base and os.path.splitext(v)[1] == ".mp3":
-            if value.strip() != v or changed:
-                line = key + "=" + v + "\n"
-                replacements += 1
-                changed = True
-        new_lines.append(line)
+        if ext.lower() != ".ogg" or os.path.splitext(os.path.basename(base))[0] not in converted_bases:
+            return m.group(0)
+        replacements += 1
+        if quoted:
+            return m.group("prefix") + m.group("quote") + base + ".mp3" + m.group("quote")
+        return m.group("prefix") + base + ".mp3"
 
+    new_text, _count = _ATTR_RE.subn(_repl, text)
     if replacements and not dry_run:
-        with open(music_xml, "w", encoding="utf-8", errors="surrogateescape", newline="\n") as f:
-            f.writelines(new_lines)
+        with open(music_xml, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+            f.write(new_text)
     return replacements, True
 
 
@@ -97,6 +171,18 @@ def main(argv=None):
         print(f"错误：找不到资源目录 {ROOT!r}，请在仓库根目录执行。", file=sys.stderr)
         return 2
 
+    # 资源包仅含加密清单时，先解出四个明文 .xml，供后续 MusicPath.xml 重写使用
+    generated, _skipped, missing = prepare_plain_manifests(TEXT_DIR, dry_run=args.check)
+    if generated:
+        verb = "would decrypt" if args.check else "decrypted"
+        print(f"Resource manifests {verb}: {', '.join(n + '.xml' for n in generated)}")
+    if missing:
+        print(
+            "WARNING: manifest(s) missing (no plaintext .xml nor encrypted .reanim.compiled): "
+            + ", ".join(missing),
+            file=sys.stderr,
+        )
+
     ogg_files = find_ogg_files(ROOT)
     checked = sum(1 for _d, _s, fns in os.walk(ROOT) for fn in fns if fn.lower().endswith(AUDIO_EXTENSIONS))
     print(f"Audio files under {ROOT}: {checked} (ogg: {len(ogg_files)})")
@@ -106,6 +192,7 @@ def main(argv=None):
         return 0
 
     if not ogg_files:
+        # 没有 .ogg 仍需确保 MusicPath.xml 已生成（上面已完成解密）；无需转码
         print("No .ogg files found; nothing to transcode.")
         return 0
 

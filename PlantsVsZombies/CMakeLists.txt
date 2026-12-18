@@ -148,7 +148,6 @@ elseif(MACOSX OR APPLE)
     include_directories(
             ${COCOS2D_ROOT}/external/glfw3/include/mac
     )
-    include_directories(${COCOS2D_ROOT}/external/glfw3/include/mac)
 endif()
 
 # 收集业务源码：Classes/ 下全部 *.cpp 与 *.h

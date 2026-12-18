@@ -488,12 +488,19 @@ int LoadingScene::openResourcesPath(map<string, string>& Path, const std::string
 	if (IsEncryption)
 	{
 		std::string textpath = _files->getStringFromFile(xml);
-		char* passWords = (char*)malloc(sizeof(char) * textpath.size());
+		if (textpath.empty())
+		{
+			CCLOG("[LoadingScene] Resource manifest missing or empty: %s", xml.c_str());
+			delete doc;
+			return 0;
+		}
+		char* passWords = (char*)malloc(sizeof(char) * (textpath.size() + 1));
 
 		OpenLevelData::getInstance()->decrypt(textpath, passWords);
 
 		/* 打开资源路径 */
 		doc->Parse(passWords);
+		free(passWords);
 	}
 	else
 	{
@@ -502,6 +509,12 @@ int LoadingScene::openResourcesPath(map<string, string>& Path, const std::string
 	}
 
 	auto root = doc->RootElement();
+	if (!root)
+	{
+		CCLOG("[LoadingScene] Failed to parse XML manifest: %s (请确认已按方案 A 将完整资源包解压至 PlantsVsZombies/Resources/resources/)", xml.c_str());
+		delete doc;
+		return 0;
+	}
 	for (auto e = root->FirstChildElement(); e; e = e->NextSiblingElement())
 	{
 		for (auto at = e->FirstAttribute(); at; at = at->Next())
