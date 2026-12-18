@@ -42,9 +42,19 @@ GSControlLayer::GSControlLayer():
 ,   _animationLayer(nullptr)
 ,   _gameEndShieldLayer(nullptr)
 ,   _zombiesAppearControl(nullptr)
+	,   _totalZombiesSpawned(0)
+	,   _waveSpawnFailed(false)
 {
 	srand(time(nullptr));
-	_levelData = _openLevelData->readLevelData(_openLevelData->getLevelNumber())->getMunchZombiesFrequency();
+	auto* levelData = _openLevelData->readLevelData(_openLevelData->getLevelNumber());
+	if (levelData != nullptr)
+	{
+		_levelData = levelData->getMunchZombiesFrequency();
+	}
+	else
+	{
+		CCLOG("[LevelData][ERROR] GSControlLayer created without LevelData for level %d", _openLevelData->getLevelNumber());
+	}
 	_gameMapInformation = new GameMapInformation();
 	_zombiesAppearControl = new ZombiesAppearControl();
 }
@@ -287,13 +297,47 @@ void GSControlLayer::createZombies()
 	{
 		_zombiesAppearControl->setLastFrequencyZombiesWasDeath(false);
 		_zombiesAppearControl->setTimeClear(); /* 距离上一波刷新时间清零 */
-		if (_zombiesAppearControl->getZombiesAppearFrequency() < _openLevelData->readLevelData(_openLevelData->getLevelNumber())->getZombiesFrequency())
+		const int levelNumber = _openLevelData->getLevelNumber();
+		auto* level = _openLevelData->readLevelData(levelNumber);
+		if (level == nullptr || !level->isPlayable())
 		{
-			unsigned int zombiesNumbers = _zombiesAppearControl->getZombiesNumbersForAppearFrequency(_zombiesAppearControl->getZombiesAppearFrequency());
+			/* 关卡数据解析失败/校验不通过：拒绝刷怪也拒绝推进波次，更不会触发胜利 */
+			_waveSpawnFailed = true;
+			CCLOG("[LevelData][ERROR] level %d ('%s') failed validation, wave spawning and victory are disabled: %s", levelNumber,
+				level != nullptr ? level->getLevelName().c_str() : "null", level != nullptr ? level->getFirstValidationError().c_str() : "no LevelData");
+			return;
+		}
+		const int currentWave = _zombiesAppearControl->getZombiesAppearFrequency();
+		const int frequency = level->getZombiesFrequency();
+		if (currentWave < frequency)
+		{
+			const unsigned int zombiesNumbers = static_cast<unsigned int>(_zombiesAppearControl->getZombiesNumbersForAppearFrequency(currentWave));
+			unsigned int spawned = 0;
 			for (unsigned int i = 0; i < zombiesNumbers; ++i)
 			{
-				animationLayerInformation->createZombies();
+				if (animationLayerInformation->createZombies())
+				{
+					++spawned;
+				}
 			}
+			_totalZombiesSpawned += static_cast<int>(spawned);
+			CCLOG("[Battle] wave %d/%d of %s requested=%u spawned=%u totalSpawned=%d ZombiesGroup.size=%zu alive=%u time=%.1f",
+				currentWave + 1, frequency, level->getLevelName().c_str(), zombiesNumbers, spawned, _totalZombiesSpawned,
+				ZombiesGroup.size(), Zombies::getZombiesNumbers(), _zombiesAppearControl->getTime());
+			if (spawned == 0)
+			{
+				/* 整波未生成任何僵尸：绝不推进波次、绝不判胜，明确报错并冻结本局判定 */
+				_waveSpawnFailed = true;
+				CCLOG("[LevelData][ERROR] wave %d/%d of %s produced ZERO zombies (requested=%u); wave counter frozen, victory disabled",
+					currentWave + 1, frequency, level->getLevelName().c_str(), zombiesNumbers);
+				return;
+			}
+			if (spawned < zombiesNumbers)
+			{
+				CCLOG("[LevelData][WARNING] wave %d/%d of %s only spawned %u of %u zombies", currentWave + 1, frequency,
+					level->getLevelName().c_str(), spawned, zombiesNumbers);
+			}
+
 			/* 进攻波数自增一 */
 			_zombiesAppearControl->setZombiesAppearFrequency();
 
@@ -313,6 +357,17 @@ void GSControlLayer::createZombies()
 
 bool GSControlLayer::controlRefurbishZombies()
 {
+	if (_waveSpawnFailed)
+	{
+		return false; /* 配置/实例化失败后冻结波次推进，绝不静默继续 */
+	}
+	auto* levelData = _openLevelData->readLevelData(_openLevelData->getLevelNumber());
+	if (levelData == nullptr || !levelData->isPlayable())
+	{
+		_waveSpawnFailed = true;
+		CCLOG("[LevelData][ERROR] controlRefurbishZombies: invalid level data, wave spawning frozen");
+		return false;
+	}
 	if ((Zombies::getZombiesNumbers() <= 4 &&
 		_zombiesAppearControl->getZombiesAppearFrequency() > 3)                    /* 如果活着的僵尸数小于规定，刷新下一波 */
 
@@ -443,16 +498,26 @@ void GSControlLayer::recoveryPlantsColor()
 
 void GSControlLayer::judgeLevelIsFinished()
 {
-	/* 关卡结束 */
-	if (ZombiesGroup.size() <= 0 && _zombiesAppearControl->getZombiesAppearFrequency() >=
-		_openLevelData->readLevelData(_openLevelData->getLevelNumber())->getZombiesFrequency())
+	/* 关卡结束：必须同时满足 —— 关卡数据有效、无整波零生成失败、所有波次均已真正刷出、场上已无存活僵尸 */
+	const int levelNumber = _openLevelData->getLevelNumber();
+	auto* level = _openLevelData->readLevelData(levelNumber);
+	if (level != nullptr && level->isPlayable() && !_waveSpawnFailed
+		&& _totalZombiesSpawned > 0
+		&& ZombiesGroup.size() <= 0
+		&& _zombiesAppearControl->getZombiesAppearFrequency() >= level->getZombiesFrequency())
 	{
+		CCLOG("[Battle] victory check passed: level=%s wavesSpawned=%d/%d totalZombiesSpawned=%d", level->getLevelName().c_str(),
+			_zombiesAppearControl->getZombiesAppearFrequency(), level->getZombiesFrequency(), _totalZombiesSpawned);
 		CURSOR_VISIBLE(true)
 
 		setGameEnd();
 
 		auto judgeUserWin = new GSGameResultJudgement();
 		auto winOrLose = judgeUserWin->judgeUserIsWin();
+		CCLOG("[Battle] result: %s level=%s wavesSpawned=%d/%d totalSpawned=%d requirement=%d",
+			winOrLose == GameTypes::None ? "victory" : "defeat", level->getLevelName().c_str(),
+			_zombiesAppearControl->getZombiesAppearFrequency(), level->getZombiesFrequency(), _totalZombiesSpawned,
+			static_cast<int>(winOrLose));
 		if (winOrLose == GameTypes::None)
 		{
 			if (_global->userInformation->getCurrentPlayLevels() >= 52)

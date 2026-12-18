@@ -24,41 +24,68 @@ ZombiesAppearControl::~ZombiesAppearControl()
 
 ZombiesType ZombiesAppearControl::createDifferentTypeZombies(const unsigned int& zombiesAppearFrequency)
 {
-	auto levelData = _openLevelData->readLevelData(_openLevelData->getLevelNumber());
-	const auto& zombiesTypes = levelData->getZombiesType();
+	const int levelNumber = _openLevelData->getLevelNumber();
+	auto levelData = _openLevelData->readLevelData(levelNumber);
+	if (levelData == nullptr)
+	{
+		CCLOG("[LevelData][ERROR] createDifferentTypeZombies: level %d has no LevelData", levelNumber);
+		return ZombiesType::None;
+	}
+	const auto& zombiesTypes = levelData->getZombiesType();          /* 已映射为引擎 ZombiesType 整数 */
+	const auto& rawTypes = levelData->getRawZombiesType();
 	const auto& probabilityTable = levelData->getZombiesTypeProbabilityFrequency();
 	if (zombiesAppearFrequency >= probabilityTable.size())
 	{
+		CCLOG("[LevelData][ERROR] wave %u of %s has no probability row (rows=%zu, Frequency=%d)", zombiesAppearFrequency + 1,
+			levelData->getLevelName().c_str(), probabilityTable.size(), levelData->getZombiesFrequency());
 		return ZombiesType::None;
 	}
 
-	int number = rand() % 100;
-	int sum = 0, i = -1;
-	ZombiesType fallback = ZombiesType::None;
+	/* 只统计真正可实例化的类型所对应的概率质量，避免概率区间出现空洞导致选中非法类型 */
 	const auto& zombiesTypeProbability = probabilityTable.at(zombiesAppearFrequency);
-	for (auto& probability : zombiesTypeProbability)
+	int totalProbability = 0;
+	int fallbackIndex = -1;
+	for (size_t i = 0; i < zombiesTypeProbability.size(); ++i)
 	{
-		++i;
-		if (i >= static_cast<int>(zombiesTypes.size()))
+		const int probability = zombiesTypeProbability[i];
+		if (probability <= 0) continue;
+		if (i >= zombiesTypes.size())
 		{
-			break;
-		}
-		ZombiesType type = static_cast<ZombiesType>(zombiesTypes.at(i));
-		if (!Zombies::isValidZombiesType(type))
-		{
+			CCLOG("[LevelData][ERROR] wave %u of %s probability column %zu has no ZombiesType entry", zombiesAppearFrequency + 1,
+				levelData->getLevelName().c_str(), i);
 			continue;
 		}
-		if (fallback == ZombiesType::None)
+		if (!Zombies::isValidZombiesType(static_cast<ZombiesType>(zombiesTypes[i])))
 		{
-			fallback = type;
+			CCLOG("[LevelData][ERROR] wave %u of %s raw type %d (probability %d) is not instantiable", zombiesAppearFrequency + 1,
+				levelData->getLevelName().c_str(), i < rawTypes.size() ? rawTypes[i] : -1, probability);
+			continue;
 		}
+		if (fallbackIndex < 0) fallbackIndex = static_cast<int>(i);
+		totalProbability += probability;
+	}
+	if (totalProbability <= 0 || fallbackIndex < 0)
+	{
+		CCLOG("[LevelData][ERROR] wave %u of %s has no valid zombie probability (sum=0)", zombiesAppearFrequency + 1,
+			levelData->getLevelName().c_str());
+		return ZombiesType::None;
+	}
+
+	int number = rand() % totalProbability;
+	int sum = 0;
+	for (size_t i = 0; i < zombiesTypeProbability.size() && i < zombiesTypes.size(); ++i)
+	{
+		const int probability = zombiesTypeProbability[i];
+		if (probability <= 0) continue;
+		const ZombiesType type = static_cast<ZombiesType>(zombiesTypes[i]);
+		if (!Zombies::isValidZombiesType(type)) continue;
 		sum += probability;
 		if (number < sum)
 		{
 			return type;
 		}
 	}
-	return fallback;
+	return static_cast<ZombiesType>(zombiesTypes[fallbackIndex]);
 }
 
 ZombiesType ZombiesAppearControl::createDifferentTypeZombies()

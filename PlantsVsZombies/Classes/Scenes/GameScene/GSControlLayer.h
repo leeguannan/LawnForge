@@ -82,4 +82,6 @@ protected:
 	GSGameEndLayer* _gameEndShieldLayer;                 // 游戏结束屏蔽层
 	OpenLevelData* _openLevelData;                       // 关卡数据单例
 	vector<int> _levelData;                              // 临时关卡数据
+	int _totalZombiesSpawned;                            // 本局实际生成的僵尸总数（用于日志与防空胜）
+	bool _waveSpawnFailed;                               // 某一波整波未能生成任何僵尸（配置/实例化失败），禁止判定胜利
 };

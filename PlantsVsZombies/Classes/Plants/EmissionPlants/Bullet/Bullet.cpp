@@ -117,6 +117,9 @@ void Bullet::bulletAttackHurtZombies(Zombies* zombie)
 	{
 		zombie->setZombieCurrentBodyShieldVolume(zombie->getZombieCurrentBodyShieldVolume() - _attack);
 	}
+	CCLOG("[Battle] bullet hit: type=%d attack=%.0f zombieType=%d remainingBlood=%.0f headShield=%.0f bodyShield=%.0f",
+		static_cast<int>(getBulletType()), _attack, static_cast<int>(zombie->getZombieType()),
+		zombie->getZombieCurrentBloodVolume(), zombie->getZombieCurrentHeadShieldVolume(), zombie->getZombieCurrentBodyShieldVolume());
 }
 
 string& Bullet::getBulletName()

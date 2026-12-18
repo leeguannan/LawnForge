@@ -246,6 +246,8 @@ void Zombies::zombiesDeleteUpdate(list<Zombies*>::iterator& zombie)
 			informationLayerInformation->updateZombiesDieNumbers(); /* 更新显示 */
 
 			zombiesNumbersChange("--");  /* 僵尸总数更新 */
+			CCLOG("[Battle] zombie killed: type=%d x=%.1f killTotal=%u alive=%u ZombiesGroup.size=%zu", static_cast<int>((*zombie)->getZombieType()),
+				(*zombie)->getZombiePositionX(), Global::getInstance()->userInformation->getKillZombiesNumbers(), getZombiesNumbers(), ZombiesGroup.size());
 			rewardCoin((*zombie)->getZombieAnimation());
 
 			if (++_zombiesNewDieNumbers >= 20 || getZombiesNumbers() <= 0)
@@ -582,6 +584,9 @@ void Zombies::judgeZombieWin(list<Zombies*>::iterator zombie)
 	if (zombieWin != GameTypes::None && !_zombieIsWin)
 	{
 		_zombieIsWin = true;
+		CCLOG("[Battle] result: defeat level=%s reason=%d zombieType=%d x=%.1f alive=%u",
+			OpenLevelData::getInstance()->readLevelData(OpenLevelData::getInstance()->getLevelNumber())->getLevelName().c_str(),
+			static_cast<int>(zombieWin), static_cast<int>((*zombie)->getZombieType()), (*zombie)->getZombiePositionX(), getZombiesNumbers());
 		_gameEndLayer = GSGameEndLayer::create();
 		_gameEndLayer->breakThrough(zombieWin);
 		Director::getInstance()->getRunningScene()->addChild(_gameEndLayer, 10);

@@ -12,6 +12,7 @@
 #include "GSControlLayer.h"
 #include "GSButtonLayer.h"
 #include "GSZombiesAppearControl.h"
+#include "Based/ZombieTypeCompat.h"
 
 #include "Plants/Plants-Files.h"
 #include "Zombies/Zombies-Files.h"
@@ -79,6 +80,9 @@ void GSAnimationLayer::plantPlants()
 	plants->createPlantAnimation();
 
 	PlantsGroup.insert(pair<int, Plants*>(SET_TAG(controlLayerInformation->_plantsPosition), plants));
+	CCLOG("[Battle] plant planted: type=%d col=%.0f row=%.0f sunLeft=%d PlantsGroup.size=%zu", static_cast<int>(plants->getPlantType()),
+		controlLayerInformation->_plantsPosition.x, controlLayerInformation->_plantsPosition.y,
+		_global->userInformation->getSunNumbers(), PlantsGroup.size());
 }
 
 Plants* GSAnimationLayer::createDifferentPlants(PlantsType plantsType)
@@ -142,22 +146,30 @@ Zombies* GSAnimationLayer::createDifferentZombies(ZombiesType zombiesType)
 	return zombies;
 }
 
-void GSAnimationLayer::createZombies()
+bool GSAnimationLayer::createZombies()
 {
 	uniform_int_distribution<unsigned>number(0, 500);
-	auto zombies = createDifferentZombies(static_cast<ZombiesType>(
-		controlLayerInformation->_zombiesAppearControl->createDifferentTypeZombies(
-			controlLayerInformation->_zombiesAppearControl->getZombiesAppearFrequency())));
+	auto* appearControl = controlLayerInformation->_zombiesAppearControl;
+	const int wave = appearControl->getZombiesAppearFrequency();
+	const ZombiesType type = appearControl->createDifferentTypeZombies(wave);
+	auto zombies = createDifferentZombies(type);
 	if (zombies == nullptr)
 	{
-		CCLOG("[Warning] Unsupported zombies type skipped");
-		return;
+		CCLOG("[LevelData][ERROR] createZombies: wave %d zombie type %d (%s) could not be instantiated", wave + 1,
+			static_cast<int>(type), ZombieTypeCompat::engineName(static_cast<int>(type)));
+		return false;
 	}
-	zombies->setZombiePosition(Vec2(1780 + number(_random), controlLayerInformation->_zombiesAppearControl->getEqualProbabilityForRow()));
+	const int row = appearControl->getEqualProbabilityForRow();
+	const int spawnX = 1780 + static_cast<int>(number(_random));
+	zombies->setZombiePosition(Vec2(spawnX, row));
 	zombies->createZombie();
 	zombies->setZombieAttributeForGameType();
 	ZombiesGroup.push_back(zombies);
 	Zombies::zombiesNumbersChange("++");
+	CCLOG("[Battle] spawn wave=%d zombieType=%d(%s/%s) row=%d x=%d ZombiesGroup.size=%zu alive=%u", wave + 1,
+		static_cast<int>(type), ZombieTypeCompat::engineName(static_cast<int>(type)), ZombieTypeCompat::engineNameChinese(static_cast<int>(type)),
+		row, spawnX, ZombiesGroup.size(), Zombies::getZombiesNumbers());
+	return true;
 }
 
 void GSAnimationLayer::createZombiesOnSurvival()

@@ -78,3 +78,8 @@ PlantsVsZombies/build/
 # 只保留仓库原有的资源说明文件。
 PlantsVsZombies/Resources/resources/*
 !PlantsVsZombies/Resources/resources/资源说明（重要）.txt
+# macOS 运行期恢复：Zombies::getHighLight() 需要读取手写着色器 resources/Text/Bloom.fsh，
+# 原资源包未随附该文件，此处保留仓库内的兼容实现，其余解包素材仍不入库。
+!PlantsVsZombies/Resources/resources/Text/
+PlantsVsZombies/Resources/resources/Text/*
+!PlantsVsZombies/Resources/resources/Text/Bloom.fsh
