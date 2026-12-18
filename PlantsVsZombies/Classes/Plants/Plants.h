@@ -35,9 +35,11 @@ enum class PlantsType
 	FirePeaShooter,     /* 火焰豌豆射手 */
 	Jalapeno,           /* 火爆辣椒 */
 	AcidLemonShooter,   /* 强酸柠檬射手 */
-	Citron              /* 离子缘 */
-	//...
-};  
+	Citron,             /* 离子缘 */
+	Count               /* 哨兵：植物类型总数，必须始终位于枚举末尾 */
+};
+
+constexpr int kPlantTypeCount = static_cast<int>(PlantsType::Count);
 
 class  Plants :public Node
 {

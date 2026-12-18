@@ -8,7 +8,9 @@
 
 #pragma once
 #include "cocos2d.h"
+#include <vector>
 #include "Based/GlobalVariable.h"
+#include "Based/PlantConfigRegistry.h"
 #include "spine/spine-cocos2dx.h"
 
 using namespace cocos2d;
@@ -56,13 +58,13 @@ public:
 private:
 	Global* _global;
 	Sprite* _seedChooser;
-	Text* _animationText[15];                  /* 动画说明 */
+	std::vector<Text*> _animationText;         /* 动画说明（长度 kPlantTypeCount） */
 	SkeletonAnimation* _plantsAnimation;       /* 植物动画 */
 	ui::ScrollView* _plantCardScrollView;      /* 植物卡牌滚动视图 */
 	ui::ScrollView* _plantCardTextScrollView;  /* 植物卡牌滚动视图 */
 	float _plantCardScrollViewPercent;         /* 植物卡牌滚动视图滚动距离 */
 	float _plantCardRollingDistance;           /* 计算鼠标滚动距离 */
 	unsigned int _plantsNumber;                /* 植物数量 */
-	bool _isPlantIsCanSelect[13];              /* 是否可以选择该植物 */
+	std::vector<bool> _isPlantIsCanSelect;     /* 是否可以选择该植物（长度 kPlantTypeCount） */
 };
 

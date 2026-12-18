@@ -9,6 +9,7 @@
 #include "SPSSpriteLayer.h"
 #include "spine/spine-cocos2dx.h"
 #include "Based/PlayMusic.h"
+#include "Based/PlantConfigRegistry.h"
 
 using namespace spine;
 
@@ -19,9 +20,10 @@ SPSSpriteLayer::SPSSpriteLayer() :
 ,	_global(Global::getInstance())
 ,	_plantCardScrollViewPercent(0)
 ,	_selectFinished(false)
-,   _plantsNumber(13)
-,   _isPlantIsCanSelect{ true,true,true,true,true,true,true,true,true,true,true,true ,true }
+,   _plantsNumber(PlantConfigRegistry::getInstance().getPlantCount())
+,   _isPlantIsCanSelect(kPlantTypeCount, true)
 {
+	_animationText.assign(kPlantTypeCount, nullptr);
 }
 
 SPSSpriteLayer::~SPSSpriteLayer()
@@ -230,7 +232,7 @@ void SPSSpriteLayer::showRandPlantsInformation()
 
 void SPSSpriteLayer::preLoadText()
 {
-	for (unsigned int i = 0; i < _plantsNumber; i++)
+	for (unsigned int i = 0; i < _plantsNumber && i < _animationText.size(); i++)
 	{
 		_animationText[i] = Text::create("", GAME_FONT_NAME_1, 30);
 		_animationText[i]->setName("AnimationText");
@@ -250,21 +252,11 @@ void SPSSpriteLayer::preLoadText()
 
 Text* SPSSpriteLayer::showPlantsInformation(Button* button, const unsigned int id) const
 {
-	const string PlantsImageName[][5] =
-	{
-		{{"SunFlower_2"},{"50"},{"PlantsIcon4"}},{{"PeaShooter"},{"100"},{"PlantsIcon5"}},{{"Wallnut_body"},{"50"},{"PlantsIcon6"}},{{"CherryBomb"},{"150"},{"PlantsIcon7"}},
-		{{"PotatoMine"},{"25"},{"PlantsIcon7"}},{{"Cabbage"},{"100"},{"PlantsIcon3"}},{{"Torchwood"},{"175"},{"PlantsIcon2"}},{{"Spikeweed"},{"100"},{"PlantsIcon12"}},
-		{{"Garlic"},{"50"},{"PlantsIcon10"}},{{"FirePeaShooter"},{"200"},{"PlantsIcon2"}},{{"Jalapeno"},{"150"},{"PlantsIcon2"}},{{"LemonShooter"},{"125"},{"PlantsIcon10"}},
-	    {{"Citron"},{"350"},{"PlantsIcon"}}
-	};
-	Color3B color[] =
-	{
-		Color3B::YELLOW,Color3B::GREEN,Color3B(140,80,10),Color3B::RED,Color3B(250,75,10),Color3B(64,0,0),Color3B::RED,Color3B::BLACK,Color3B(128,0,128),Color3B::RED,
-		Color3B::RED,Color3B::ORANGE,Color3B(0,255,255)
-	};
+	/* 卡片贴图、阳光文字、角标与主题色全部来自 PlantConfigRegistry */
+	const PlantConfig& cfg = PlantConfigRegistry::getInstance().getConfigByIndex(static_cast<int>(id));
 
 	/* 图片 */
-	createPlantsImage(button, PlantsImageName[id][0]);
+	createPlantsImage(button, cfg.cardImageName);
 
 	auto PlantsLevelIamge = Sprite::createWithSpriteFrameName("PlantsLevel_Copper.png");
 	PlantsLevelIamge->setPosition(Vec2(155, 74));
@@ -278,10 +270,10 @@ Text* SPSSpriteLayer::showPlantsInformation(Button* button, const unsigned int i
 	auto PlantsIconBackground = Sprite::createWithSpriteFrameName("PlantsIconBackground.png");
 	PlantsIconBackground->setPosition(Vec2(93, 150));
 	PlantsIconBackground->setScale(0.28f);
-	PlantsIconBackground->setColor(color[id]);
+	PlantsIconBackground->setColor(cfg.cardColor);
 	Background->addChild(PlantsIconBackground);
 
-	auto PlantsIcon = Sprite::createWithSpriteFrameName(PlantsImageName[id][2] + ".png");
+	auto PlantsIcon = Sprite::createWithSpriteFrameName(cfg.cardIconName + ".png");
 	PlantsIcon->setPosition(Vec2(73, 75));
 	PlantsIcon->setScale(1.2f);
 	PlantsIconBackground->addChild(PlantsIcon);
@@ -293,7 +285,7 @@ Text* SPSSpriteLayer::showPlantsInformation(Button* button, const unsigned int i
 	PlantsNeedSuns->setAnchorPoint(Vec2(1, 0.5f));
 	PlantsNeedSuns->setPosition(Vec2(175, 20));
 	PlantsNeedSuns->setFontSize(30);
-	PlantsNeedSuns->setString(PlantsImageName[id][1]);
+	PlantsNeedSuns->setString(std::to_string(cfg.sunCost));
 	button->addChild(PlantsNeedSuns);
 
 	auto PlantsLevelText = ui::Text::create();
@@ -494,13 +486,16 @@ void SPSSpriteLayer::createPlantsText(const unsigned int& ID, const std::string&
 void SPSSpriteLayer::createAnimationAndText(const unsigned int& id)
 {
 	_seedChooser->removeChildByName("PlantsAnimation");
-	for (unsigned int i = 0; i < _plantsNumber; i++)_animationText[i]->setString("");
+	for (unsigned int i = 0; i < _plantsNumber && i < _animationText.size(); i++)_animationText[i]->setString("");
+
+	/* Spine 预览参数（资源 key / 动画名 / 皮肤 / 缩放）来自 PlantConfigRegistry，各 case 仅保留原文本排版 */
+	const PlantConfig& cfg = PlantConfigRegistry::getInstance().getConfigByIndex(static_cast<int>(id));
 
 	switch (id)
 	{
 	case 0:
 		_plantCardTextScrollView->setInnerContainerSize(Size(400, 460));
-		this->createPlantsAnimation("SunFlower_2", "SunFlower_Normal", "SunFlower_Normal", Vec2(200, 610), 1.5f);
+		this->createPlantsAnimation(cfg.spineAssetKey, cfg.previewAnimName, cfg.previewSkinName, Vec2(200, 610), cfg.previewScale);
 		this->createPlantsText(0, _global->userInformation->getGameText().find("SUNFLOWER_1")->second, Vec2(190, 910), 50);
 		this->createPlantsText(1, _global->userInformation->getGameText().find("SUNFLOWER_2")->second, Vec2(360, 1000), 30, Color3B::YELLOW, false);
 		this->createPlantsText(2, _global->userInformation->getGameText().find("SUNFLOWER_3")->second, Vec2(440, 1000), 30, Color3B::RED, false);
@@ -508,7 +503,7 @@ void SPSSpriteLayer::createAnimationAndText(const unsigned int& id)
 		break;
 	case 1:
 		_plantCardTextScrollView->setInnerContainerSize(Size(400, 640));
-		this->createPlantsAnimation("PeaShooter", "PeaShooter_Normal", "", Vec2(200, 610), 1.8f);
+		this->createPlantsAnimation(cfg.spineAssetKey, cfg.previewAnimName, cfg.previewSkinName, Vec2(200, 610), cfg.previewScale);
 		this->createPlantsText(0, _global->userInformation->getGameText().find("PEASHOOTER_1")->second, Vec2(190, 910), 50);
 		this->createPlantsText(2, _global->userInformation->getGameText().find("PEASHOOTER_2")->second, Vec2(360, 1000), 30, Color3B::YELLOW, false);
 		this->createPlantsText(3, _global->userInformation->getGameText().find("PEASHOOTER_3")->second, Vec2(440, 1000), 30, Color3B::RED, false);
@@ -517,7 +512,7 @@ void SPSSpriteLayer::createAnimationAndText(const unsigned int& id)
 		break;
 	case 2:
 		_plantCardTextScrollView->setInnerContainerSize(Size(400, 490));
-		this->createPlantsAnimation("WallNut", "WallNut_Nornal", "WallNut_Normal", Vec2(200, 610), 1.5f);
+		this->createPlantsAnimation(cfg.spineAssetKey, cfg.previewAnimName, cfg.previewSkinName, Vec2(200, 610), cfg.previewScale);
 		this->createPlantsText(0, _global->userInformation->getGameText().find("WALLNUT_1")->second, Vec2(190, 910), 50);
 		this->createPlantsText(2, _global->userInformation->getGameText().find("WALLNUT_2")->second, Vec2(360, 1000), 30, Color3B::YELLOW, false);
 		this->createPlantsText(3, _global->userInformation->getGameText().find("WALLNUT_3")->second, Vec2(440, 1000), 30, Color3B::RED, false);
@@ -525,7 +520,7 @@ void SPSSpriteLayer::createAnimationAndText(const unsigned int& id)
 		break;
 	case 3:
 		_plantCardTextScrollView->setInnerContainerSize(Size(400, 680));
-		this->createPlantsAnimation("CherryBomb", "CherryBomb_Normal", "", Vec2(200, 610), 1.8f);
+		this->createPlantsAnimation(cfg.spineAssetKey, cfg.previewAnimName, cfg.previewSkinName, Vec2(200, 610), cfg.previewScale);
 		this->createPlantsText(0, _global->userInformation->getGameText().find("CHERRYBOMB_1")->second, Vec2(190, 910), 50);
 		this->createPlantsText(2, _global->userInformation->getGameText().find("CHERRYBOMB_2")->second, Vec2(360, 1000), 30, Color3B::YELLOW, false);
 		this->createPlantsText(3, _global->userInformation->getGameText().find("CHERRYBOMB_3")->second, Vec2(440, 1000), 30, Color3B::RED, false);
@@ -533,7 +528,7 @@ void SPSSpriteLayer::createAnimationAndText(const unsigned int& id)
 		break;
 	case 4:
 		_plantCardTextScrollView->setInnerContainerSize(Size(400, 680));
-		this->createPlantsAnimation("PotatoMine", "PotatoMine_Normal", "", Vec2(200, 610), 1.8f);
+		this->createPlantsAnimation(cfg.spineAssetKey, cfg.previewAnimName, cfg.previewSkinName, Vec2(200, 610), cfg.previewScale);
 		this->createPlantsText(0, _global->userInformation->getGameText().find("POTATOMINE_1")->second, Vec2(190, 910), 50);
 		this->createPlantsText(2, _global->userInformation->getGameText().find("POTATOMINE_2")->second, Vec2(360, 1000), 30, Color3B::YELLOW, false);
 		this->createPlantsText(3, _global->userInformation->getGameText().find("POTATOMINE_3")->second, Vec2(440, 1000), 30, Color3B::RED, false);
@@ -541,7 +536,7 @@ void SPSSpriteLayer::createAnimationAndText(const unsigned int& id)
 		break;
 	case 5:
 		_plantCardTextScrollView->setInnerContainerSize(Size(400, 460));
-		this->createPlantsAnimation("Cabbage", "Cabbage_Normal", "", Vec2(200, 610), 1.3f);
+		this->createPlantsAnimation(cfg.spineAssetKey, cfg.previewAnimName, cfg.previewSkinName, Vec2(200, 610), cfg.previewScale);
 		this->createPlantsText(0, _global->userInformation->getGameText().find("CABBAGE_1")->second, Vec2(190, 910), 50);
 		this->createPlantsText(2, _global->userInformation->getGameText().find("CABBAGE_2")->second, Vec2(360, 1000), 30, Color3B::YELLOW, false);
 		this->createPlantsText(3, _global->userInformation->getGameText().find("CABBAGE_3")->second, Vec2(440, 1000), 30, Color3B::RED, false);
@@ -549,7 +544,7 @@ void SPSSpriteLayer::createAnimationAndText(const unsigned int& id)
 		break;
 	case 6:
 		_plantCardTextScrollView->setInnerContainerSize(Size(400, 570));
-		this->createPlantsAnimation("Torchwood", "animation", "", Vec2(200, 610), 1.8f);
+		this->createPlantsAnimation(cfg.spineAssetKey, cfg.previewAnimName, cfg.previewSkinName, Vec2(200, 610), cfg.previewScale);
 		this->createPlantsText(0, _global->userInformation->getGameText().find("TORCHWOOD_1")->second, Vec2(190, 910), 50);
 		this->createPlantsText(2, _global->userInformation->getGameText().find("TORCHWOOD_2")->second, Vec2(360, 1000), 30, Color3B::YELLOW, false);
 		this->createPlantsText(3, _global->userInformation->getGameText().find("TORCHWOOD_3")->second, Vec2(440, 1000), 30, Color3B::RED, false);
@@ -557,7 +552,7 @@ void SPSSpriteLayer::createAnimationAndText(const unsigned int& id)
 		break;
 	case 7:
 		_plantCardTextScrollView->setInnerContainerSize(Size(400, 530));
-		this->createPlantsAnimation("Spikeweed", "Spikeweed_Normal", "", Vec2(200, 610), 1.5f);
+		this->createPlantsAnimation(cfg.spineAssetKey, cfg.previewAnimName, cfg.previewSkinName, Vec2(200, 610), cfg.previewScale);
 		this->createPlantsText(0, _global->userInformation->getGameText().find("SPIKEWEED_1")->second, Vec2(190, 910), 50);
 		this->createPlantsText(2, _global->userInformation->getGameText().find("SPIKEWEED_2")->second, Vec2(360, 1000), 30, Color3B::YELLOW, false);
 		this->createPlantsText(3, _global->userInformation->getGameText().find("SPIKEWEED_3")->second, Vec2(440, 1000), 30, Color3B::RED, false);
@@ -565,7 +560,7 @@ void SPSSpriteLayer::createAnimationAndText(const unsigned int& id)
 		break;
 	case 8:
 		_plantCardTextScrollView->setInnerContainerSize(Size(400, 565));
-		this->createPlantsAnimation("Garlic", "Garlic_Normal", "", Vec2(200, 610), 1.5f);
+		this->createPlantsAnimation(cfg.spineAssetKey, cfg.previewAnimName, cfg.previewSkinName, Vec2(200, 610), cfg.previewScale);
 		this->createPlantsText(0, _global->userInformation->getGameText().find("GARLIC_1")->second, Vec2(190, 910), 50);
 		this->createPlantsText(2, _global->userInformation->getGameText().find("GARLIC_2")->second, Vec2(360, 1000), 30, Color3B::YELLOW, false);
 		this->createPlantsText(3, _global->userInformation->getGameText().find("GARLIC_3")->second, Vec2(440, 1000), 30, Color3B::RED, false);
@@ -573,7 +568,7 @@ void SPSSpriteLayer::createAnimationAndText(const unsigned int& id)
 		break;
 	case 9:
 		_plantCardTextScrollView->setInnerContainerSize(Size(400, 500));
-		this->createPlantsAnimation("FirePeaShooter", "FirePeaShooter_Normal", "", Vec2(200, 610), 1.8f);
+		this->createPlantsAnimation(cfg.spineAssetKey, cfg.previewAnimName, cfg.previewSkinName, Vec2(200, 610), cfg.previewScale);
 		this->createPlantsText(0, _global->userInformation->getGameText().find("FIREPEASHOOTER_1")->second, Vec2(190, 910), 50);
 		this->createPlantsText(2, _global->userInformation->getGameText().find("FIREPEASHOOTER_2")->second, Vec2(360, 1000), 30, Color3B::YELLOW, false);
 		this->createPlantsText(3, _global->userInformation->getGameText().find("FIREPEASHOOTER_3")->second, Vec2(440, 1000), 30, Color3B::RED, false);
@@ -583,7 +578,7 @@ void SPSSpriteLayer::createAnimationAndText(const unsigned int& id)
 		break;
 	case 10:
 		_plantCardTextScrollView->setInnerContainerSize(Size(400, 530));
-		this->createPlantsAnimation("Jalapeno", "Jalapeno_Normal", "", Vec2(200, 610), 1.5f);
+		this->createPlantsAnimation(cfg.spineAssetKey, cfg.previewAnimName, cfg.previewSkinName, Vec2(200, 610), cfg.previewScale);
 		this->createPlantsText(0, _global->userInformation->getGameText().find("JALAPENO_1")->second, Vec2(190, 910), 50);
 		this->createPlantsText(2, _global->userInformation->getGameText().find("JALAPENO_2")->second, Vec2(360, 1000), 30, Color3B::YELLOW, false);
 		this->createPlantsText(3, _global->userInformation->getGameText().find("JALAPENO_3")->second, Vec2(440, 1000), 30, Color3B::RED, false);
@@ -593,7 +588,7 @@ void SPSSpriteLayer::createAnimationAndText(const unsigned int& id)
 		break;
 	case 11:
 		_plantCardTextScrollView->setInnerContainerSize(Size(400, 600));
-		this->createPlantsAnimation("LemonShooter", "LemonNormal", "", Vec2(200, 610), 2.2f);
+		this->createPlantsAnimation(cfg.spineAssetKey, cfg.previewAnimName, cfg.previewSkinName, Vec2(200, 610), cfg.previewScale);
 		this->createPlantsText(0, _global->userInformation->getGameText().find("ACIDLEMON_1")->second, Vec2(190, 910), 50);
 		this->createPlantsText(2, _global->userInformation->getGameText().find("ACIDLEMON_2")->second, Vec2(360, 1000), 30, Color3B::YELLOW, false);
 		this->createPlantsText(3, _global->userInformation->getGameText().find("ACIDLEMON_3")->second, Vec2(440, 1000), 30, Color3B::RED, false);
@@ -603,7 +598,7 @@ void SPSSpriteLayer::createAnimationAndText(const unsigned int& id)
 		break;
 	case 12:
 		_plantCardTextScrollView->setInnerContainerSize(Size(400, 470));
-		this->createPlantsAnimation("Citron", "normal", "", Vec2(200, 610), 2.0f);
+		this->createPlantsAnimation(cfg.spineAssetKey, cfg.previewAnimName, cfg.previewSkinName, Vec2(200, 610), cfg.previewScale);
 		this->createPlantsText(0, _global->userInformation->getGameText().find("CITRON_1")->second, Vec2(190, 910), 50);
 		this->createPlantsText(2, _global->userInformation->getGameText().find("CITRON_2")->second, Vec2(360, 1000), 30, Color3B::YELLOW, false);
 		this->createPlantsText(3, _global->userInformation->getGameText().find("CITRON_3")->second, Vec2(440, 1000), 30, Color3B::RED, false);

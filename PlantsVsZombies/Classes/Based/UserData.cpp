@@ -709,7 +709,7 @@ void UserData::caveLevelSelectPlantsData(const char* key)
 		object.AddMember("CardTag", card.cardTag, allocator);
 		object.AddMember("Percent", buttonLayerInformation->plantsCards[card.cardTag].progressTimer->getPercentage(), allocator);
 		object.AddMember("LastTime", buttonLayerInformation->plantsCards[card.cardTag].progressTimer->getPercentage() / 100.f *
-			buttonLayerInformation->plantsInformation->PlantsCoolTime[card.cardTag], allocator);
+			buttonLayerInformation->plantsInformation->PlantsCoolTime(card.cardTag), allocator);
 
 		auto number = to_string(++plantsNumber);
 		char* str = new char[number.size() + 1];

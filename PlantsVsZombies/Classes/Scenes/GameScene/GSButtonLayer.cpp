@@ -15,8 +15,8 @@
 #include "Based/PlayMusic.h"
 #include "Scenes/SelectPlantsScene/SPSSpriteLayer.h"
 
-float PlantsInformation::PlantsCardFileData::PlantsSurPlusCoolTime[13] = { 0,0,0,0,0,0,0,0,0,0,0,0,0 };
-float PlantsInformation::PlantsCardFileData::PlantsSurPlusPrecent[13] = { 0,0,0,0,0,0,0,0,0,0,0,0,0 };
+std::vector<float> PlantsInformation::PlantsCardFileData::PlantsSurPlusCoolTime(kPlantTypeCount, 0.f);
+std::vector<float> PlantsInformation::PlantsCardFileData::PlantsSurPlusPrecent(kPlantTypeCount, 0.f);
 
 GSButtonLayer::GSButtonLayer():
 	_global(Global::getInstance()),
@@ -28,6 +28,7 @@ GSButtonLayer::GSButtonLayer():
 	mouseSelectImage(new MouseSelectImage),
 	plantsInformation(new PlantsInformation)
 {
+	plantsCards.resize(kPlantTypeCount);
 }
 
 GSButtonLayer::~GSButtonLayer()
@@ -253,14 +254,15 @@ void GSButtonLayer::createPlantsCard()
 				PlantsInformation::PlantsCardFileData::PlantsSurPlusPrecent[card.cardTag], card.cardTag);
 		else
 		{
-			if (card.cardTag) timerBar = createProgressTimer(cardBackgroundImag, plantsInformation->PlantsCoolTime[card.cardTag], 100, card.cardTag);
+			const PlantConfig& cfg = PlantConfigRegistry::getInstance().getConfigByIndex(card.cardTag);
+			if (!cfg.zeroInitialCooldown) timerBar = createProgressTimer(cardBackgroundImag, cfg.cooldownSeconds, 100, card.cardTag);
 			else timerBar = createProgressTimer(cardBackgroundImag, 0, 100, card.cardTag);
 		}
 
 		plantsCards[card.cardTag].plantsCards = cardBackgroundImag;
 		plantsCards[card.cardTag].tag = card.cardTag;
 		plantsCards[card.cardTag].plantsCardText = cardInformation;
-		plantsCards[card.cardTag].plantsNeedSunNumbers = plantsInformation->PlantsNeedSunNumbers[card.cardTag];
+		plantsCards[card.cardTag].plantsNeedSunNumbers = plantsInformation->PlantsNeedSunNumbers(card.cardTag);
 		plantsCards[card.cardTag].progressTimer = timerBar;
 	}
 }
