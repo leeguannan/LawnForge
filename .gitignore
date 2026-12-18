@@ -1,0 +1,65 @@
+# ---- 系统文件 ----
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ---- 编辑器与 IDE ----
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+*.iml
+*.swp
+*.swo
+*~
+
+# ---- 环境变量与密钥 ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ---- 依赖 ----
+node_modules/
+.pnpm-store/
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# ---- 构建与产物 ----
+dist/
+dist-*/
+build/
+out/
+coverage/
+.next/
+.nuxt/
+.astro/
+.vite/
+.cache/
+.parcel-cache/
+*.tsbuildinfo
+
+# ---- 测试与运行记录 ----
+test-results/
+playwright-report/
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---- 本地临时目录 ----
+.tmp/
+.tmp-*/
+*.local
