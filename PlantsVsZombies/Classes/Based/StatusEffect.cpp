@@ -79,18 +79,15 @@ namespace StatusEffectLogic
 
     /*
      * 汇总速度倍率：
-     * - Freeze -> 0.0x
-     * - Slow -> magnitude（缺省 0.5x）
-     * - SpeedUp -> magnitude（缺省 1.5x）
-     * - 无任何移速类状态 -> 1.0x
-     * 多个移速状态并存时取最小值（定身 > 减速 > 加速）。
+     * - Freeze 存在 -> 直接 0.0x（定身优先）
+     * - Slow：多个取最小值（最强减速），缺省 1.0f
+     * - SpeedUp：多个取最大值（最强加速），缺省 1.0f
+     * - 两者并存时相乘：slowFactor * speedUpFactor（如 0.5 * 1.4 = 0.7）
      */
     float getSpeedScale(const std::vector<StatusEffect>& effects)
     {
-        /* 优先级：Freeze（定身 0） > Slow（取最强减速，忽略 SpeedUp） > SpeedUp（取最高加速） > 正常 1.0f */
-        float result = 1.0f;
-        bool hasSlow = false;
-        bool hasSpeedUp = false;
+        float slowFactor = 1.0f;
+        float speedUpFactor = 1.0f;
         for (const auto& effect : effects)
         {
             if (effect.type == StatusEffectType::Freeze)
@@ -100,17 +97,15 @@ namespace StatusEffectLogic
             if (effect.type == StatusEffectType::Slow)
             {
                 const float factor = effect.magnitude > 0.0f ? effect.magnitude : 0.5f;
-                result = hasSlow ? std::min(result, factor) : factor;
-                hasSlow = true;
+                slowFactor = std::min(slowFactor, factor);
             }
-            else if (effect.type == StatusEffectType::SpeedUp && !hasSlow)
+            else if (effect.type == StatusEffectType::SpeedUp)
             {
                 const float factor = effect.magnitude > 0.0f ? effect.magnitude : 1.5f;
-                result = hasSpeedUp ? std::max(result, factor) : factor;
-                hasSpeedUp = true;
+                speedUpFactor = std::max(speedUpFactor, factor);
             }
         }
-        return std::max(0.0f, result);
+        return std::max(0.0f, slowFactor * speedUpFactor);
     }
 
     /*

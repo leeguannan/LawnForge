@@ -186,14 +186,14 @@ bool Plants::getzombieIsEncounterPlant(Zombies* zombie) const
 
 void Plants::zombieEatPlant(Zombies* zombie)
 {
-	/* 僵尸遭遇植物钩子：子类可自行接管本次交互（撑杆跳/冲刺等），默认返回 false 走原啃食逻辑 */
-	if (zombie->onEncounterPlant(this)) return;
-
 	if (getPlantIsSurvive() && getZombieIsSameLineWithPlant(zombie) && getzombieIsEncounterPlant(zombie) && /* 植物存活 && 植物与僵尸在同一行 && 僵尸遇到植物 */
 		!zombie->isSpecialImmune()) /* 僵尸不是特殊免疫类型（如雪人僵尸） */
 	{
 		if (zombie->getZombieIsSurvive() && !zombie->getZombieIsEat())
 		{
+			/* 僵尸遭遇植物钩子：仅在同行接触且存活时触发，子类可自行接管本次交互（撑杆跳/冲刺等），默认返回 false 走原啃食逻辑 */
+			if (zombie->onEncounterPlant(this)) return;
+
 			const string eateffect[3] = { "chomp","chomp2","chompsoft" };
 			zombie->setZombieEatPlantNumber(_plantNumber);
 			zombie->setZombieStop();

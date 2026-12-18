@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <fstream>
 #include <cstdlib>
+#include <cmath>
 
 #include "Based/PlantConfigRegistry.cpp"
 #include "Based/StatusEffect.cpp"
@@ -17,6 +18,7 @@
 namespace cocos2d { void log(const char*, ...) {}
 Color3B::Color3B() : r(0), g(0), b(0) {} Color3B::Color3B(GLubyte rr, GLubyte gg, GLubyte bb) : r(rr), g(gg), b(bb) {} bool Color3B::operator==(const Color3B& o) const { return r==o.r && g==o.g && b==o.b; } const Color3B Color3B::WHITE(255,255,255); const Color3B Color3B::YELLOW(255,255,0); const Color3B Color3B::BLUE(0,0,255); const Color3B Color3B::GREEN(0,255,0); const Color3B Color3B::RED(255,0,0); const Color3B Color3B::MAGENTA(255,0,255); const Color3B Color3B::BLACK(0,0,0); const Color3B Color3B::ORANGE(255,127,0); const Color3B Color3B::GRAY(166,166,166); }
 static int failures = 0;
+static bool approx(float a, float b) { return std::fabs(a - b) < 1e-6f; }
 #define CHECK(cond) do { if (!(cond)) { std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); ++failures; } } while (0)
 
 int main()
@@ -156,17 +158,50 @@ int main()
     /* 颜色优先级：Slow + Poison + SpeedUp -> 蓝 */
     std::vector<StatusEffect> eff4;
     StatusEffectLogic::apply(eff4, StatusEffectType::Poison, 1.0f, 5.0f);
-    StatusEffectLogic::apply(eff4, StatusEffectType::SpeedUp, 1.0f, 1.2f);
+    StatusEffectLogic::apply(eff4, StatusEffectType::SpeedUp, 1.0f, 1.4f);
     CHECK(StatusEffectLogic::getColor(eff4) == Color3B(140,255,140));
     StatusEffectLogic::apply(eff4, StatusEffectType::Slow, 1.0f, 0.5f);
     CHECK(StatusEffectLogic::getColor(eff4) == Color3B(120,190,255));
-    /* Slow 0.5 与 SpeedUp 1.5 并存取较小者 -> 0.5 */
-    CHECK(StatusEffectLogic::getSpeedScale(eff4) == 0.5f);
+    /* Slow 0.5 与 SpeedUp 1.4 并存：相乘 0.5f * 1.4f = 0.7f */
+    CHECK(StatusEffectLogic::getSpeedScale(eff4) == 0.7f);
+    CHECK(approx(StatusEffectLogic::getSpeedScale(eff4), 0.5f * 1.4f));
 
-    /* SpeedUp 1.0f 上限：比正常更快即取 1.0（不加速） */
+    /* Slow 0.6 与 SpeedUp 1.2 并存：0.6 * 1.2 = 0.72 */
+    std::vector<StatusEffect> effMix;
+    StatusEffectLogic::apply(effMix, StatusEffectType::Slow, 1.0f, 0.6f);
+    StatusEffectLogic::apply(effMix, StatusEffectType::SpeedUp, 1.0f, 1.2f);
+    CHECK(approx(StatusEffectLogic::getSpeedScale(effMix), 0.6f * 1.2f));
+
+    /* 边界：Freeze 存在时无论 Slow/SpeedUp 如何组合都直接返回 0.0f */
+    StatusEffectLogic::apply(effMix, StatusEffectType::Freeze, 1.0f, 0.0f);
+    CHECK(StatusEffectLogic::getSpeedScale(effMix) == 0.0f);
+
+    /* 边界：多个同类状态分别取最强 Slow（最小）与最强 SpeedUp（最大） */
+    std::vector<StatusEffect> effMulti;
+    effMulti.push_back(StatusEffect{StatusEffectType::Slow, 1.0f, 0.9f});
+    effMulti.push_back(StatusEffect{StatusEffectType::Slow, 1.0f, 0.4f});
+    effMulti.push_back(StatusEffect{StatusEffectType::Slow, 1.0f, 0.7f});
+    effMulti.push_back(StatusEffect{StatusEffectType::SpeedUp, 1.0f, 1.1f});
+    effMulti.push_back(StatusEffect{StatusEffectType::SpeedUp, 1.0f, 1.6f});
+    effMulti.push_back(StatusEffect{StatusEffectType::SpeedUp, 1.0f, 1.25f});
+    CHECK(approx(StatusEffectLogic::getSpeedScale(effMulti), 0.4f * 1.6f));
+
+    /* 边界：仅有 Poison（无移速类状态）时为 1.0f */
+    std::vector<StatusEffect> effPoisonOnly;
+    StatusEffectLogic::apply(effPoisonOnly, StatusEffectType::Poison, 1.0f, 5.0f);
+    CHECK(StatusEffectLogic::getSpeedScale(effPoisonOnly) == 1.0f);
+
+    /* 边界：SpeedUp 1.0f 上限：比正常更快即取原值 */
     std::vector<StatusEffect> eff5;
     StatusEffectLogic::apply(eff5, StatusEffectType::SpeedUp, 1.0f, 1.0001f);
     CHECK(StatusEffectLogic::getSpeedScale(eff5) == 1.0001f);
+    /* 边界：缺省 magnitude（0）时 Slow 取 0.5、SpeedUp 取 1.5 */
+    std::vector<StatusEffect> effDefault;
+    StatusEffectLogic::apply(effDefault, StatusEffectType::Slow, 1.0f, 0.0f);
+    CHECK(StatusEffectLogic::getSpeedScale(effDefault) == 0.5f);
+    std::vector<StatusEffect> effDefaultUp;
+    StatusEffectLogic::apply(effDefaultUp, StatusEffectType::SpeedUp, 1.0f, 0.0f);
+    CHECK(StatusEffectLogic::getSpeedScale(effDefaultUp) == 1.5f);
     if (failures) std::printf("TESTS FAILED (%d)\n", failures);
     else std::printf("ALL TESTS PASSED\n");
     return failures ? 1 : 0;
