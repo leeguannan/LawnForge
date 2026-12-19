@@ -34,7 +34,7 @@ void AcidLemonBullet::bulletAndZombiesCollision()
 	{
 		if (!_isUsed && getBulletIsSameLineWithZombie(zombie) &&  /* 没有被使用 && 柠檬酸与僵尸在同一行 */
 			getBulletIsEncounterWithZombie(zombie) &&             /* 柠檬酸与僵尸碰撞 */
-			zombie->getZombieIsSurvive() && zombie->getZombieIsEnterMap()) /* 僵尸没有死亡 && 僵尸进入地图内 */
+			zombie->getZombieIsSurvive() && zombie->getZombieIsEnterMap() && zombie->getZombieIsCanBeAttack()) /* 存活、入场且可被直接命中 */
 		{
 			selectSoundEffect(zombie->getZombieBodyAttackSoundEffect(), zombie->getZombieHeadAttackSoundEffect());  /* 播放指定音乐 */
 

@@ -127,7 +127,7 @@ void CherryBomb::explodeHurtZombies()
 			if (!zombie->getZombieIsSurvive())
 			{
 				zombie->setZombieOpacity(0);
-				zombie->playZombiesDieAnimation();
+				zombie->playZombiesAshesAnimation();
 			}
 		}
 	}

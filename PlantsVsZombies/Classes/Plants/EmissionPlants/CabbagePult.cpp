@@ -106,6 +106,7 @@ void CabbagePult::determineRelativePositionPlantsAndZombies()
 void CabbagePult::plantAttack(Zombies* zombie)
 {
 	if (zombie->getZombieIsSurvive() && getPlantIsSurvive() && zombie->getZombieIsEnterMap() && /* 僵尸存活 && 植物存活 && 僵尸进入地图 */
+		zombie->getZombieIsCanBeAttack() &&
 		getZombieIsSameLineWithPlant(zombie) && getZombieIsTheFrontOfPlant(zombie))             /* 与植物在同一行 && 僵尸在植物的前方 */
 	{
 		_isCreateCabbage = true; /* 表示有僵尸与植物在同一行 */
@@ -134,5 +135,4 @@ void CabbagePult::createCabbage()
 
 	BulletGroup.push_back(_bulletAnimation);
 }
-
 

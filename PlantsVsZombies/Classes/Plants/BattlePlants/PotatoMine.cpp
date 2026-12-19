@@ -148,8 +148,11 @@ void PotatoMine::plantExplode()
 
 void PotatoMine::zombieEatPlant(Zombies* zombie)
 {
-	if (getPlantIsSurvive() && getZombieIsSameLineWithPlant(zombie) && getzombieIsEncounterPlant(zombie)) /* 植物存活 && 植物与僵尸在同一行 && 僵尸遇到植物 */
+	if (getPlantIsSurvive() && getZombieIsSameLineWithPlant(zombie) && getzombieIsEncounterPlant(zombie) &&
+		zombie->getZombieIsEatPlants()) /* 植物存活 && 同行接触 && 僵尸会啃食植物 */
 	{
+		if (!zombie->getZombieIsSurvive()) return;
+
 		if (_isReady)  /* 土豆雷准备好 */
 		{
 			_isBeginExplode = true;
@@ -157,21 +160,20 @@ void PotatoMine::zombieEatPlant(Zombies* zombie)
 
 		if (zombie->getZombieIsSurvive() && !zombie->getZombieIsEat())
 		{
+			if (!playZombieEatAnimation(zombie)) return;
 			const string eateffect[3] = { "chomp","chomp2","chompsoft" };
 			zombie->setZombieEatPlantNumber(_plantNumber);
 			zombie->setZombieStop();
 			zombie->setZombieIsEat(true);
-			zombie->getZombieAnimation()->setAnimation(1, "Zombies_Eat", true);
 			zombie->getZombieAnimation()->setEventListener([this, eateffect](spTrackEntry* entry, spEvent* event)
 				{
-					if (!strcmp(event->data->name, "eat"))
+					const bool eatEvent = !strcmp(event->data->name, "eat") && event->intValue == 1;
+					const bool attackEvent = !strcmp(event->data->name, "attack");
+					if (eatEvent || attackEvent)
 					{
-						if (event->intValue == 1)
-						{
-							reducePlantHealthPoint(100);
-							Bullet::playSoundEffect(eateffect[rand() % 3]);
-							setPlantHurtBlink(PlantsType::PotatoMine);
-						}
+						reducePlantHealthPoint(100);
+						Bullet::playSoundEffect(eateffect[rand() % 3]);
+						setPlantHurtBlink(PlantsType::PotatoMine);
 					}
 				});
 		}

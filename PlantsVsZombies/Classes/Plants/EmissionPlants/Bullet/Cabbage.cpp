@@ -32,7 +32,8 @@ void Cabbage::bulletAndZombiesCollision()
 	for (auto zombie : ZombiesGroup)
 	{
 		if (!_isUsed && zombie->getZombieIsSurvive() &&                                           /* 卷心菜没有使用 && 僵尸没有死亡 */
-			getBulletIsSameLineWithZombie(zombie) && getBulletIsEncounterWithZombie(zombie))      /* 子弹与僵尸同一行 && 子弹与僵尸碰撞 */
+			zombie->getZombieIsCanBeAttack() &&
+			getBulletIsSameLineWithZombie(zombie) && getBulletIsEncounterWithZombie(zombie))      /* 目标可被攻击 && 同行碰撞 */
 		{
 			selectSoundEffect(zombie->getZombieHeadAttackSoundEffect());
 			_bulletAnimation->setOpacity(0);

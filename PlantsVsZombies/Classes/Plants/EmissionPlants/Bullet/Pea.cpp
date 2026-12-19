@@ -71,7 +71,7 @@ void Pea::bulletAttackZombies()
 	{
 		if (!_isUsed && getBulletIsSameLineWithZombie(zombie) &&  /* 豌豆没有被使用 && 豌豆与僵尸在同一行 */
 			getBulletIsEncounterWithZombie(zombie) &&             /* 豌豆与僵尸碰撞 */
-			zombie->getZombieIsSurvive() && zombie->getZombieIsEnterMap()) /* 僵尸没有死亡 && 僵尸进入地图内 */
+			zombie->getZombieIsSurvive() && zombie->getZombieIsEnterMap() && zombie->getZombieIsCanBeAttack()) /* 存活、入场且可被直接命中（飞行气球除外） */
 		{
 			selectSoundEffect(zombie->getZombieBodyAttackSoundEffect(),
 				zombie->getZombieHeadAttackSoundEffect());  /* 播放指定音乐 */
@@ -96,7 +96,7 @@ void Pea::fireBulletAttackZombies()
 	{
 		if (!_isUsed && getBulletIsSameLineWithZombie(zombie) &&           /* 豌豆没有被使用 && 豌豆与僵尸在同一行 */
 			getBulletIsEncounterWithZombie(zombie) &&                      /* 豌豆与僵尸碰撞 */
-			zombie->getZombieIsSurvive() && zombie->getZombieIsEnterMap()) /* 僵尸没有死亡 && 僵尸进入地图内 */
+			zombie->getZombieIsSurvive() && zombie->getZombieIsEnterMap() && zombie->getZombieIsCanBeAttack()) /* 存活、入场且可被攻击 */
 		{
 			playSoundEffect(SoundEffectType::firepea); /* 播放指定音乐 */
 
@@ -117,7 +117,8 @@ void Pea::attackZombies()
 	{
 		if (getBulletIsSameLineWithZombie(zombie) &&
 			zombie->getZombieIsSurvive() &&
-			zombie->getZombieIsEnterMap())
+			zombie->getZombieIsEnterMap() &&
+			zombie->getZombieIsCanBeAttack())
 		{
 			auto attack = static_cast<int>(getZombieInExplodeRange(zombie) / 50 * 20);
 			_attack = 40;

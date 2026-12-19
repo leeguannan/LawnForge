@@ -71,15 +71,16 @@ void Garlic::determineRelativePositionPlantsAndZombies()
 
 void Garlic::zombieEatPlant(Zombies* zombie)
 {
-	if (getPlantIsSurvive() && getZombieIsSameLineWithPlant(zombie) && getzombieIsEncounterPlant(zombie)) /* 植物存活 && 植物与僵尸在同一行 && 僵尸遇到植物 */
+	if (getPlantIsSurvive() && getZombieIsSameLineWithPlant(zombie) && getzombieIsEncounterPlant(zombie) &&
+		zombie->getZombieIsEatPlants()) /* 植物存活 && 同行接触 && 僵尸会啃食植物 */
 	{
 		if (zombie->getZombieIsSurvive() && !zombie->getZombieIsEat())
 		{
+			if (!playZombieEatAnimation(zombie)) return;
 			const string eateffect[3] = { "chomp","chomp2","chompsoft" };
 			zombie->setZombieEatPlantNumber(_plantNumber);
 			zombie->setZombieStop();
 			zombie->setZombieIsEat(true);
-			zombie->getZombieAnimation()->setAnimation(1, "Zombies_Eat", true);
 
 			--_currentCanEatNumbers;
 
@@ -111,9 +112,10 @@ void Garlic::zombieRecoveryMove(Zombies* zombie)
 		zombie->setZombieIsEat(false);
 		if (!zombie->getZombieIsPlayDieAnimation()) /* 僵尸没有播放死亡动画 */
 		{
-			zombie->getZombieAnimation()->setMix("Zombies_Eat", Zombies::getZombieAniamtionName(zombie->getZombieType()), 1.5f);
-			zombie->getZombieAnimation()->addAnimation(1, Zombies::getZombieAniamtionName(zombie->getZombieType()), true);
-			zombie->setZombieCurrentSpeed(zombie->getZombieSpeed());
+			if (restoreZombieWalkAnimation(zombie))
+			{
+				zombie->setZombieCurrentSpeed(zombie->getZombieSpeed());
+			}
 		}
 	}
 }
