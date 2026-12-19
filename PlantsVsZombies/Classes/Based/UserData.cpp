@@ -881,6 +881,11 @@ void UserData::openLevelZombiesData(const char* key)
 	{
 		auto zombies = animationLayerInformation->createDifferentZombies(
 			static_cast<ZombiesType>((*_levelDataDocument)[key]["Zombies"][to_string(i).c_str()]["ZombieType"].GetInt()));
+		if (zombies == nullptr)
+		{
+			CCLOG("[UserData][Warning] skip unsupported zombie type while restoring level zombies");
+			continue;
+		}
 
 		zombies->setZombiePosition(Vec2(
 			(*_levelDataDocument)[key]["Zombies"][to_string(i).c_str()]["ZombiePositionX"].GetFloat(),

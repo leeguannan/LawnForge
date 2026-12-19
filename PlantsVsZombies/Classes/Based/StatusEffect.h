@@ -39,4 +39,20 @@ namespace StatusEffectLogic
     void apply(std::vector<StatusEffect>& effects, StatusEffectType type, float duration, float magnitude);
     float getSpeedScale(const std::vector<StatusEffect>& effects);
     cocos2d::Color3B getColor(const std::vector<StatusEffect>& effects);
+
+    /**
+     * 同步一次外部写入的移动速度，避免状态效果到期后恢复过期基线。
+     * 已有状态基线时，新速度成为基线；有激活状态时同时按当前倍率计算实际速度。
+     */
+    struct SpeedBaselineSync
+    {
+        float baselineSpeed;
+        float appliedSpeed;
+        float currentSpeed;
+    };
+    SpeedBaselineSync synchronizeSpeedBaseline(bool hasBaseline, float baselineSpeed, float appliedSpeed,
+                                               float currentSpeed, const std::vector<StatusEffect>& effects);
+
+    /** 停止移动：基线与实际速度一并归零，保留状态列表供到期清理。 */
+    SpeedBaselineSync synchronizeStoppedSpeed();
 }

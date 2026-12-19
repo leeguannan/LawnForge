@@ -37,7 +37,7 @@ void CitronBullet::bulletAndZombiesCollision()
 	{
 		if (!_isUsed && getBulletIsSameLineWithZombie(zombie) &&  /* 没有被使用 && 僵尸在同一行 */
 			getBulletIsEncounterWithZombie(zombie) &&   /* 与僵尸碰撞 */
-			zombie->getZombieIsSurvive() && zombie->getZombieIsEnterMap()) /* 僵尸没有死亡 && 僵尸进入地图内 */
+			zombie->getZombieIsSurvive() && zombie->getZombieIsEnterMap() && zombie->getZombieIsCanBeAttack()) /* 存活、入场且可被直接命中 */
 		{
 			if (_animationId)
 			{
@@ -131,7 +131,7 @@ void CitronBullet::attackZombies()
 {
 	for (auto zombie : ZombiesGroup)
 	{
-		if (zombie->getZombieIsSurvive() && zombie->getZombieIsEnterMap())
+		if (zombie->getZombieIsSurvive() && zombie->getZombieIsEnterMap() && zombie->getZombieIsCanBeAttack())
 		{
 			auto at = static_cast<int>((getZombieInExplodeRange(zombie) / 60 * 350 - 350));
 			_attack = 700;

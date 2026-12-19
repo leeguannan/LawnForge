@@ -132,4 +132,26 @@ namespace StatusEffectLogic
         }
         return cocos2d::Color3B::WHITE;
     }
+
+    SpeedBaselineSync synchronizeSpeedBaseline(bool hasBaseline, float baselineSpeed, float appliedSpeed,
+                                               float currentSpeed, const std::vector<StatusEffect>& effects)
+    {
+        if (!hasBaseline)
+        {
+            return SpeedBaselineSync{baselineSpeed, appliedSpeed, currentSpeed};
+        }
+
+        const float baseline = currentSpeed;
+        if (!effects.empty())
+        {
+            const float applied = currentSpeed * getSpeedScale(effects);
+            return SpeedBaselineSync{baseline, applied, applied};
+        }
+        return SpeedBaselineSync{baseline, -1.0f, currentSpeed};
+    }
+
+    SpeedBaselineSync synchronizeStoppedSpeed()
+    {
+        return SpeedBaselineSync{0.0f, 0.0f, 0.0f};
+    }
 }

@@ -79,6 +79,7 @@ void PeaShooter::determineRelativePositionPlantsAndZombies()
 void PeaShooter::plantAttack(Zombies* zombie)
 {
 	if (getPlantIsSurvive() && zombie->getZombieIsSurvive() && zombie->getZombieIsEnterMap() &&     /* 植物存活 && 僵尸没有死亡 && 僵尸进入地图 */
+		zombie->getZombieIsCanBeAttack() &&
 		getZombieIsTheFrontOfPlant(zombie) && getZombieIsSameLineWithPlant(zombie))                 /* 僵尸与植物在同一行 && 僵尸在植物的前方 */
 	{
 		plantEmission("PeaShooter_Shoot");

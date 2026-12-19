@@ -437,6 +437,12 @@ public:
 	 */
 	virtual string getZombieAnimationName() const;
 
+	/** 啃食植物时使用的骨骼动画名；高阶类型可覆写为自身的攻击动画。 */
+	virtual string getZombieEatAnimationName() const;
+
+	/** 结束啃食后恢复行走所用的骨骼动画名。 */
+	virtual string getZombieWalkAnimationName() const;
+
 	/**
 	 *获取僵尸编号
 	 */

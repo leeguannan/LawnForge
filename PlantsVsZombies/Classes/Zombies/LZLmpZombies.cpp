@@ -73,8 +73,15 @@ void LmpZombies::playZombieSoundEffect()
 
 void LmpZombies::playZombiesAshesAnimation()
 {
+	auto& animationData = _global->userInformation->getAnimationData();
+	auto iter = animationData.find("LmpZombies_Charre");
+	if (iter == animationData.end() || iter->second == nullptr)
+	{
+		CCLOG("[Zombies][Warning] missing Spine data 'LmpZombies_Charre'; skip ashes animation");
+		return;
+	}
 	uniform_real_distribution<float>number(0.f, 0.4f);
-	auto ashes = SkeletonAnimation::createWithData(_global->userInformation->getAnimationData().find("LmpZombies_Charre")->second);
+	auto ashes = SkeletonAnimation::createWithData(iter->second);
 	ashes->setPosition(_zombiesAnimation->getPosition() + Vec2(0, -15));
 	ashes->setLocalZOrder(_zombiesAnimation->getLocalZOrder());
 	ashes->setScale(1.2f);

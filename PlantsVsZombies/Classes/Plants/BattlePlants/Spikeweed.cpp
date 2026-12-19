@@ -71,7 +71,7 @@ void Spikeweed::plantAttack()
 {
 	for (auto zombie : ZombiesGroup)
 	{
-		if (zombie->getZombieIsSurvive() && getZombieIsSameLineWithPlant(zombie) && getzombieIsEncounterPlant(zombie))       /* 僵尸没有死亡 && 僵尸与植物在同一行 && 僵尸遇到植物 */
+		if (zombie->getZombieIsSurvive() && zombie->getZombieIsCanBeAttack() && getZombieIsSameLineWithPlant(zombie) && getzombieIsEncounterPlant(zombie))       /* 可被地面植物攻击 && 同行接触 */
 		{
 			plantAnimationChange(zombie);
 		}

@@ -215,12 +215,19 @@ void Zombies::setZombieTag(const int& tag)
 
 void Zombies::setZombieCurrentSpeed(const int currentSpeed)
 {
-	_currentSpeed = currentSpeed;
+	const auto synchronized = StatusEffectLogic::synchronizeSpeedBaseline(
+		_hasStatusBaseline, _statusBaselineSpeed, _statusAppliedSpeed, static_cast<float>(currentSpeed), _statusEffects);
+	_statusBaselineSpeed = synchronized.baselineSpeed;
+	_statusAppliedSpeed = synchronized.appliedSpeed;
+	_currentSpeed = synchronized.currentSpeed;
 }
 
 void Zombies::setZombieStop()
 {
-	_currentSpeed = 0;
+	const auto synchronized = StatusEffectLogic::synchronizeStoppedSpeed();
+	_statusBaselineSpeed = synchronized.baselineSpeed;
+	_statusAppliedSpeed = synchronized.appliedSpeed;
+	_currentSpeed = synchronized.currentSpeed;
 	_isCanMove = false;
 }
 
@@ -406,6 +413,16 @@ bool Zombies::getZombieIsVisible() const
 string Zombies::getZombieAnimationName() const
 {
 	return _zombieAnimationName;
+}
+
+string Zombies::getZombieEatAnimationName() const
+{
+	return "Zombies_Eat";
+}
+
+string Zombies::getZombieWalkAnimationName() const
+{
+	return Zombies::getZombieAniamtionName(_zombiesType);
 }
 
 int Zombies::getZombieTag() const
@@ -687,8 +704,15 @@ void Zombies::playZombiesFillDownAnimation()
 
 void Zombies::playZombiesAshesAnimation()
 {
+	auto& animationData = _global->userInformation->getAnimationData();
+	auto iter = animationData.find("Zombies_Ash");
+	if (iter == animationData.end() || iter->second == nullptr)
+	{
+		CCLOG("[Zombies][Warning] missing Spine data 'Zombies_Ash'; skip ashes animation");
+		return;
+	}
 	uniform_real_distribution<float>number(0.f, 0.4f);
-	auto ashes = SkeletonAnimation::createWithData(_global->userInformation->getAnimationData().find("Zombies_Ash")->second);
+	auto ashes = SkeletonAnimation::createWithData(iter->second);
 	ashes->setPosition(_zombiesAnimation->getPosition() + Vec2(rand() % 2 ? number(_random) * 20 : -number(_random) * 20, -15));
 	ashes->setLocalZOrder(_zombiesAnimation->getLocalZOrder());
 	ashes->setScale(1.4f);
@@ -1309,4 +1333,3 @@ void Zombies::updateStatusEffects(float delta)
 		_zombiesAnimation->setColor(StatusEffectLogic::getColor(_statusEffects));
 	}
 }
-

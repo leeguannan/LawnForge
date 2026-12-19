@@ -79,6 +79,17 @@ void GargantuarZombies::playZombieSoundEffect()
 	Zombies::playZombieSoundEffect(rand() % 2 ? "lowgroan" : "lowgroan2");
 }
 
+string GargantuarZombies::getZombieEatAnimationName() const
+{
+	/* 巨人骨骼只提供 Attack/Die/Stand/Walk；攻击植物复用 Zombies_Attack。 */
+	return "Zombies_Attack";
+}
+
+string GargantuarZombies::getZombieWalkAnimationName() const
+{
+	return "Zombies_Walk";
+}
+
 void GargantuarZombies::zombieInjuredEventUpdate()
 {
 	if (_currentBloodVolume <= 0)   /* 僵尸血量小于零，僵尸死亡 */
@@ -108,8 +119,15 @@ void GargantuarZombies::setZombiePrimaryInjure()
 
 void GargantuarZombies::playZombiesAshesAnimation()
 {
+	auto& animationData = _global->userInformation->getAnimationData();
+	auto iter = animationData.find("GargantuarZombieCharred");
+	if (iter == animationData.end() || iter->second == nullptr)
+	{
+		CCLOG("[Zombies][Warning] missing Spine data 'GargantuarZombieCharred'; skip ashes animation");
+		return;
+	}
 	uniform_real_distribution<float>number(0.f, 0.4f);
-	auto ashes = SkeletonAnimation::createWithData(_global->userInformation->getAnimationData().find("GargantuarZombieCharred")->second);
+	auto ashes = SkeletonAnimation::createWithData(iter->second);
 	ashes->setPosition(_zombiesAnimation->getPosition() + Vec2(0, -15));
 	ashes->setLocalZOrder(_zombiesAnimation->getLocalZOrder());
 	ashes->setTimeScale(0.4f + number(_random));

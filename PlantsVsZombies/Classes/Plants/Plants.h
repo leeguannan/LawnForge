@@ -220,6 +220,12 @@ protected:
 	 */
 	virtual void zombieRecoveryMove(Zombies* zombie);
 
+	/** 播放僵尸的啃食/攻击动画；缺少骨骼动画时记录警告并返回 false。 */
+	bool playZombieEatAnimation(Zombies* zombie);
+
+	/** 结束啃食后混合并恢复僵尸的行走动画。 */
+	bool restoreZombieWalkAnimation(Zombies* zombie);
+
 private:
 	void setPlantGLProgram();
 

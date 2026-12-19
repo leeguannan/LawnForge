@@ -123,7 +123,16 @@ void NewspaperBrickZombies::setZombieBodyShieldThirdInjure(const string& oldName
 
 		PlayMusic::playMusic(rand() % 2 ? "newspaper_rarrgh" : "newspaper_rarrgh2");
 		
-		_speed == _currentSpeed ? _speed = _currentSpeed = 160 : _speed = 160;
+		/* 通过 setter 更新状态基线；冻结/减速期间仍保留狂暴后的名义速度。 */
+		_speed = 160.0f;
+		if (_isCanMove)
+		{
+			setZombieCurrentSpeed(160);
+		}
+		if (_hasStatusBaseline)
+		{
+			_statusBaselineTimeScale *= 4.0f;
+		}
 		_zombiesAnimation->setTimeScale(_zombiesAnimation->getTimeScale() * 4.f);
 
 		if (_currentSpeed > 0)

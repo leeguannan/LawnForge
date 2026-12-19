@@ -75,8 +75,15 @@ bool SnowZombies::getZombieIsEatPlants()
 
 void SnowZombies::playZombiesAshesAnimation()
 {
+	auto& animationData = _global->userInformation->getAnimationData();
+	auto iter = animationData.find("SnowZombies");
+	if (iter == animationData.end() || iter->second == nullptr)
+	{
+		CCLOG("[Zombies][Warning] missing Spine data 'SnowZombies' for ashes; skip ashes animation");
+		return;
+	}
 	uniform_real_distribution<float>number(0.f, 0.4f);
-	auto ashes = SkeletonAnimation::createWithData(_global->userInformation->getAnimationData().find("SnowZombies")->second);
+	auto ashes = SkeletonAnimation::createWithData(iter->second);
 	ashes->setPosition(_zombiesAnimation->getPosition());
 	ashes->setLocalZOrder(_zombiesAnimation->getLocalZOrder());
 	ashes->setAnimation(0, "Zombies_Stand", false);

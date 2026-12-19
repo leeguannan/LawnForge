@@ -196,32 +196,77 @@ bool Plants::getzombieIsEncounterPlant(Zombies* zombie) const
 	return fabs(zombie->getZombiePositionX() - _plantAnimation->getPositionX()) <= 80 ? true : false;
 }
 
+bool Plants::playZombieEatAnimation(Zombies* zombie)
+{
+	auto animation = zombie->getZombieAnimation();
+	if (!animation) return false;
+
+	const string requested = zombie->getZombieEatAnimationName();
+	if (animation->findAnimation(requested))
+	{
+		animation->setAnimation(1, requested, true);
+		return true;
+	}
+
+	CCLOG("[Zombies][Warning] zombie type %d has no eat animation '%s'", static_cast<int>(zombie->getZombieType()), requested.c_str());
+	const string fallbacks[] = { "Zombies_Attack", "Zombies_Eat", "Zombies_Eat1" };
+	for (const auto& fallback : fallbacks)
+	{
+		if (animation->findAnimation(fallback))
+		{
+			CCLOG("[Zombies][Warning] zombie type %d falls back to '%s' for eating", static_cast<int>(zombie->getZombieType()), fallback.c_str());
+			animation->setAnimation(1, fallback, true);
+			return true;
+		}
+	}
+	CCLOG("[Zombies][ERROR] zombie type %d has no usable eat/attack animation", static_cast<int>(zombie->getZombieType()));
+	return false;
+}
+
+bool Plants::restoreZombieWalkAnimation(Zombies* zombie)
+{
+	auto animation = zombie->getZombieAnimation();
+	if (!animation) return false;
+
+	const string eatAnimation = zombie->getZombieEatAnimationName();
+	const string walkAnimation = zombie->getZombieWalkAnimationName();
+	if (!animation->findAnimation(eatAnimation) || !animation->findAnimation(walkAnimation))
+	{
+		CCLOG("[Zombies][Warning] zombie type %d cannot restore walk: eat='%s' walk='%s'",
+			static_cast<int>(zombie->getZombieType()), eatAnimation.c_str(), walkAnimation.c_str());
+		return false;
+	}
+	animation->setMix(eatAnimation, walkAnimation, 1.5f);
+	animation->addAnimation(1, walkAnimation, true);
+	return true;
+}
+
 void Plants::zombieEatPlant(Zombies* zombie)
 {
 	if (getPlantIsSurvive() && getZombieIsSameLineWithPlant(zombie) && getzombieIsEncounterPlant(zombie) && /* 植物存活 && 植物与僵尸在同一行 && 僵尸遇到植物 */
-		!zombie->isSpecialImmune()) /* 僵尸不是特殊免疫类型（如雪人僵尸） */
+		!zombie->isSpecialImmune() && zombie->getZombieIsEatPlants()) /* 僵尸不是特殊免疫类型且会啃食植物（如气球僵尸不啃食） */
 	{
 		if (zombie->getZombieIsSurvive() && !zombie->getZombieIsEat())
 		{
 			/* 僵尸遭遇植物钩子：仅在同行接触且存活时触发，子类可自行接管本次交互（撑杆跳/冲刺等），默认返回 false 走原啃食逻辑 */
 			if (zombie->onEncounterPlant(this)) return;
 
+			/* 普通僵尸使用 Eat/Eat1；巨人使用实际存在的 Zombies_Attack。 */
+			if (!playZombieEatAnimation(zombie)) return;
+
 			const string eateffect[3] = { "chomp","chomp2","chompsoft" };
 			zombie->setZombieEatPlantNumber(_plantNumber);
 			zombie->setZombieStop();
 			zombie->setZombieIsEat(true);
-			zombie->getZombieAnimation()->setAnimation(1,
-				zombie->getZombieType() == ZombiesType::LmpZombies ? "Zombies_Eat" : rand() % 2 ? "Zombies_Eat" : "Zombies_Eat1", true);
 			zombie->getZombieAnimation()->setEventListener([this, eateffect](spTrackEntry* entry, spEvent* event)
 				{
-					if (!strcmp(event->data->name, "eat"))
+					const bool eatEvent = !strcmp(event->data->name, "eat") && event->intValue == 1;
+					const bool attackEvent = !strcmp(event->data->name, "attack");
+					if (eatEvent || attackEvent)
 					{
-						if (event->intValue == 1)
-						{
-							reducePlantHealthPoint(100);
-							Bullet::playSoundEffect(eateffect[rand() % 3]);
-							setPlantHurtBlink();
-						}
+						reducePlantHealthPoint(100);
+						Bullet::playSoundEffect(eateffect[rand() % 3]);
+						setPlantHurtBlink();
 					}
 				});
 		}
@@ -239,9 +284,10 @@ void Plants::zombieRecoveryMove(Zombies* zombie)
 		zombie->setZombieIsEat(false);
 		if (!zombie->getZombieIsPlayDieAnimation()) /* 僵尸没有播放死亡动画 */
 		{
-			zombie->getZombieAnimation()->setMix("Zombies_Eat", Zombies::getZombieAniamtionName(zombie->getZombieType()), 1.5f);
-			zombie->getZombieAnimation()->addAnimation(1, Zombies::getZombieAniamtionName(zombie->getZombieType()), true);
-			zombie->setZombieCurrentSpeed(zombie->getZombieSpeed());
+			if (restoreZombieWalkAnimation(zombie))
+			{
+				zombie->setZombieCurrentSpeed(zombie->getZombieSpeed());
+			}
 		}
 	}
 }

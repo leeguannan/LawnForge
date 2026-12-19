@@ -71,8 +71,15 @@ void BalloonZombies::playZombieSoundEffect()
 
 void BalloonZombies::playZombiesAshesAnimation()
 {
+	auto& animationData = _global->userInformation->getAnimationData();
+	auto iter = animationData.find("BalloonZombiesAsh");
+	if (iter == animationData.end() || iter->second == nullptr)
+	{
+		CCLOG("[Zombies][Warning] missing Spine data 'BalloonZombiesAsh'; skip ashes animation");
+		return;
+	}
 	uniform_real_distribution<float>number(0.f, 0.4f);
-	auto ashes = SkeletonAnimation::createWithData(_global->userInformation->getAnimationData().find("BalloonZombiesAsh")->second);
+	auto ashes = SkeletonAnimation::createWithData(iter->second);
 	ashes->setPosition(_zombiesAnimation->getPosition() + Vec2(0, -15));
 	ashes->setLocalZOrder(_zombiesAnimation->getLocalZOrder());
 	ashes->setTimeScale(0.6f + number(_random));

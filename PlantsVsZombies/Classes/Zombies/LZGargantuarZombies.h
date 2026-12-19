@@ -17,6 +17,8 @@ public:
 	virtual Sprite* createPreviewZombieImage() override;
 	virtual void playZombieSoundEffect() override;
 	virtual void playZombiesAshesAnimation() override;
+	virtual string getZombieEatAnimationName() const override;
+	virtual string getZombieWalkAnimationName() const override;
 	virtual void zombieLoseHeadAnimation(const std::string& name, const float scale = 1.5f) override;
 	virtual void playZombiesFillDownAnimation() override;
 

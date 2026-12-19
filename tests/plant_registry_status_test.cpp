@@ -202,6 +202,59 @@ int main()
     std::vector<StatusEffect> effDefaultUp;
     StatusEffectLogic::apply(effDefaultUp, StatusEffectType::SpeedUp, 1.0f, 0.0f);
     CHECK(StatusEffectLogic::getSpeedScale(effDefaultUp) == 1.5f);
+
+    /* ---------- 外部速度写入与状态基线同步（报纸僵尸狂暴/恢复移动） ---------- */
+    std::vector<StatusEffect> noEffects;
+    {
+        /* 尚未进入状态：setter 只写当前速度，不凭空建立基线。 */
+        auto s = StatusEffectLogic::synchronizeSpeedBaseline(false, 0.0f, -1.0f, 30.0f, noEffects);
+        CHECK(!approx(s.baselineSpeed, 30.0f));
+        CHECK(s.baselineSpeed == 0.0f && s.appliedSpeed == -1.0f && s.currentSpeed == 30.0f);
+    }
+    {
+        /* 减速 0.5x 中狂暴到 160：基线同步为 160，实际速度立即为 80，而不是继续吃 30 的旧基线。 */
+        std::vector<StatusEffect> slow;
+        StatusEffectLogic::apply(slow, StatusEffectType::Slow, 5.0f, 0.5f);
+        CHECK(StatusEffectLogic::getSpeedScale(slow) == 0.5f);
+        auto s = StatusEffectLogic::synchronizeSpeedBaseline(true, 30.0f, 15.0f, 160.0f, slow);
+        CHECK(s.baselineSpeed == 160.0f);
+        CHECK(s.appliedSpeed == 80.0f);
+        CHECK(s.currentSpeed == 80.0f);
+
+        /* 状态到期路径直接取 baselineSpeed；此时倍率为 1.0，恢复新基线 160 而非旧值 30。 */
+        CHECK(s.baselineSpeed * StatusEffectLogic::getSpeedScale(noEffects) == 160.0f);
+    }
+    {
+        /* 冰冻时实际速度为 0，但基线仍是 160；解冻后按新基线恢复。 */
+        std::vector<StatusEffect> frozen;
+        StatusEffectLogic::apply(frozen, StatusEffectType::Freeze, 2.0f, 0.0f);
+        auto s = StatusEffectLogic::synchronizeSpeedBaseline(true, 30.0f, 0.0f, 160.0f, frozen);
+        CHECK(s.baselineSpeed == 160.0f && s.appliedSpeed == 0.0f && s.currentSpeed == 0.0f);
+        CHECK(s.baselineSpeed * StatusEffectLogic::getSpeedScale(frozen) == 0.0f);
+    }
+    {
+        /* 无激活状态但基线仍标记存在：只刷新基线，清除应用值。 */
+        auto s = StatusEffectLogic::synchronizeSpeedBaseline(true, 30.0f, 15.0f, 160.0f, noEffects);
+        CHECK(s.baselineSpeed == 160.0f && s.appliedSpeed == -1.0f && s.currentSpeed == 160.0f);
+    }
+    {
+        /* 停止（啃食/倒地）：基线与实际速度都归零；状态列表可继续倒计时，到期也不能恢复旧速度。 */
+        auto stopped = StatusEffectLogic::synchronizeStoppedSpeed();
+        CHECK(stopped.baselineSpeed == 0.0f && stopped.appliedSpeed == 0.0f && stopped.currentSpeed == 0.0f);
+        std::vector<StatusEffect> slow;
+        StatusEffectLogic::apply(slow, StatusEffectType::Slow, 1.0f, 0.5f);
+        CHECK(stopped.baselineSpeed * StatusEffectLogic::getSpeedScale(slow) == 0.0f);
+    }
+    {
+        /* 减速与加速并存：setter 重新应用组合倍率 0.5 * 1.5 = 0.75。 */
+        std::vector<StatusEffect> mixed;
+        StatusEffectLogic::apply(mixed, StatusEffectType::Slow, 4.0f, 0.5f);
+        StatusEffectLogic::apply(mixed, StatusEffectType::SpeedUp, 4.0f, 1.5f);
+        auto s = StatusEffectLogic::synchronizeSpeedBaseline(true, 30.0f, 15.0f, 160.0f, mixed);
+        CHECK(s.baselineSpeed == 160.0f);
+        CHECK(approx(s.appliedSpeed, 120.0f));
+        CHECK(approx(s.currentSpeed, 120.0f));
+    }
     if (failures) std::printf("TESTS FAILED (%d)\n", failures);
     else std::printf("ALL TESTS PASSED\n");
     return failures ? 1 : 0;
