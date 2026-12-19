@@ -151,7 +151,7 @@ public:
 
 CC_CONSTRUCTOR_ACCESS:
 	Bullet();
-	~Bullet();
+	virtual ~Bullet(); /* 子弹通过 Bullet* 多态释放，析构必须是虚函数（非虚析构在 macOS libc++ 下会导致 delete 崩溃） */
 
 protected:
 	virtual void bulletInit() = 0;

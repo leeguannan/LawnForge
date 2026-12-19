@@ -652,10 +652,23 @@ void World_1::readWorldLevel()
 	/* 读取该世界关卡数据 */
 	if (!_global->userInformation->getUserSelectWorldData().at(0)->isReadWoldInformation)
 	{
-		OpenLevelData::getInstance()->openLevelsData(
-			_global->userInformation->getTextPath().find(
-				_global->userInformation->getGameDifficulty() ?
-				"GAMEWORLD_1DATAS_DIF" : "GAMEWORLD_1DATAS")->second);
+		const char* levelDataKey = _global->userInformation->getGameDifficulty() ? "GAMEWORLD_1DATAS_DIF" : "GAMEWORLD_1DATAS";
+		auto levelDataPath = _global->userInformation->getTextPath().find(levelDataKey);
+		if (levelDataPath != _global->userInformation->getTextPath().end())
+		{
+			const bool opened = OpenLevelData::getInstance()->openLevelsData(levelDataPath->second);
+			CCLOG("[LevelData] world_1 readWorldLevel: key=%s file='%s' difficulty=%d open=%s levelsLoaded=%zu",
+				levelDataKey, levelDataPath->second.c_str(), static_cast<int>(_global->userInformation->getGameDifficulty()),
+				opened ? "OK" : "FAILED", OpenLevelData::getInstance()->getLevelDataCount());
+			if (!opened)
+			{
+				CCLOG("[LevelData][ERROR] world_1 level file failed to open: %s", OpenLevelData::getInstance()->getLastError().c_str());
+			}
+		}
+		else
+		{
+			CCLOG("[LevelData][ERROR] world_1 TextPath has no key %s", levelDataKey);
+		}
 		_global->userInformation->getUserSelectWorldData().at(0)->isReadWoldInformation = true;
 	}
 
@@ -718,6 +731,23 @@ void World_1::playLevelGameAndCaveThings(const int id)
 	//读取关卡信息
 	OpenLevelData::getInstance()->createLevelData(id, LevelName);
 	OpenLevelData::getInstance()->setLevelNumber(id);
+	LevelData* enteredLevel = OpenLevelData::getInstance()->readLevelData(id);
+	if (enteredLevel != nullptr)
+	{
+		CCLOG("[LevelData] enter level %d '%s' from '%s': parsed=%d playable=%d Frequency=%d FirstFrequencyTime=%d ZombiesNumbers(size=%zu) ZombiesType=[%s]",
+			id, LevelName, OpenLevelData::getInstance()->getWorldDataFile().c_str(), static_cast<int>(enteredLevel->isParsed()),
+			static_cast<int>(enteredLevel->isPlayable()), enteredLevel->getZombiesFrequency(), enteredLevel->getFirstFrequencyTime(),
+			enteredLevel->getZombiesNumbers().size(), enteredLevel->getZombiesTypeDescription().c_str());
+		if (!enteredLevel->isPlayable())
+		{
+			CCLOG("[LevelData][ERROR] enter level %d '%s' with INVALID data (%zu errors): %s", id, LevelName,
+				enteredLevel->getValidationErrors().size(), enteredLevel->getFirstValidationError().c_str());
+		}
+	}
+	else
+	{
+		CCLOG("[LevelData][ERROR] enter level %d '%s': LevelData is null", id, LevelName);
+	}
 
 	_global->userInformation->setCurrentPlayLevels(id);
 	_global->userInformation->setCurrentPlayWorldTag(0);

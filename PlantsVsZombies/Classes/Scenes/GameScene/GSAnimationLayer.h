@@ -29,7 +29,7 @@ public:
 	void addLayer(Node* node, const int order, const string& name) { node->addChild(this, order, name);}
 	void plantPlants();
 	void deletePlants();
-	void createZombies();
+	bool createZombies(); /* 返回是否真正创建出僵尸（false 表示类型非法/实例化失败） */
 	void createZombiesOnSurvival();
 	Layer* getSunLayer() const;
 	GSAnimationLayer* getAnimationLayer();
